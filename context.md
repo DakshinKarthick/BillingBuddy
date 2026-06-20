@@ -4,6 +4,52 @@ Welcome to **BillingBuddy**, a full-stack billing and invoicing application. Thi
 
 ---
 
+## ✨ Features
+
+BillingBuddy is a GST-aware point-of-sale and billing system for small/medium
+retail stores, inspired by traditional Tamil Nadu billing software (counter
+sale screens with product search, MRP/rate/qty/discount entry, and instant
+GST-split totals) but redesigned with a modern web UI.
+
+- **Multi-user roles** — `ADMIN`, `MANAGER`, `CASHIER`. Each role sees a
+  different nav/feature set (e.g. only ADMIN manages users & store settings;
+  CASHIER can bill and view their own invoices but not edit master data).
+- **Billing / New Bill (POS) screen** — live product search by name/SKU/barcode,
+  editable quantity & discount per line, automatic GST split into CGST + SGST,
+  round-off handling, keyboard shortcuts (`Ctrl+S` save, `Ctrl+N` clear),
+  low-stock warnings inline in the cart.
+- **GST-compliant tax invoices** — every bill is saved with a sequential
+  invoice number (`PREFIX-NNNNN`), full GST breakup, and a printable invoice
+  view (`window.print()` with print-specific CSS).
+- **Invoices list** — searchable by invoice # or customer, role-scoped
+  (cashiers only see their own bills).
+- **Product master** — CRUD with SKU/barcode/HSN code/GST rate/MRP/selling
+  rate/reorder level/current stock; low-stock rows are highlighted.
+- **Customer master** — CRUD; a protected default "Walk-in Customer" record
+  cannot be deleted.
+- **GST / Sales reports** — date-range filter, GST-rate-wise breakup
+  (taxable value, CGST, SGST, total tax), total sales & bill count.
+- **Store settings** (ADMIN) — company name/address/GSTIN/phone, invoice
+  number prefix & sequence, default GST rate for new products.
+- **User management** (ADMIN) — create/edit/deactivate/delete staff accounts,
+  assign roles; cannot deactivate or delete your own account.
+
+### Current implementation status
+
+The **frontend is fully built** (`/frontend`, Vite + React/JSX, plain CSS,
+`react-router-dom`) and runs standalone today against an in-browser mock data
+layer (`frontend/src/services/*.js`, backed by `localStorage`, seeded with
+demo users/products/customers on first load — see `frontend/src/services/db.js`).
+Demo logins: `admin/admin123`, `manager/manager123`, `cashier/cashier123`.
+
+The **backend is still a skeleton** (only a `Product` entity + a `/products`
+GET endpoint exist, no auth, no GST/invoice/user persistence). Building it out
+is tracked step-by-step in [BACKEND_TODO.md](BACKEND_TODO.md) — that document
+also defines the exact REST API contract the frontend's service layer expects,
+so wiring the real backend in later is a drop-in swap rather than a rewrite.
+
+---
+
 ## 🛠️ Tech Stack & Requirements
 
 ### Backend (Spring Boot)
@@ -25,29 +71,36 @@ Welcome to **BillingBuddy**, a full-stack billing and invoicing application. Thi
 
 ## 📂 Directory Structure
 
-Below is the directory structure layout, showing the recommended placement of the frontend next to the `src` folder.
-
 ```text
 BillingBuddy/
 ├── .mvn/                        # Maven wrapper configuration
-├── src/                         # Backend Source Code (Java/Spring Boot)
+├── src/                         # Backend Source Code (Java/Spring Boot) — see BACKEND_TODO.md, mostly skeleton today
 │   ├── main/
 │   │   ├── java/
 │   │   │   └── com/dakshin/billingbuddy/
-│   │   │       └── BillingBuddyApplication.java  # Main App Entrypoint
+│   │   │       ├── BillingBuddyApplication.java  # Main App Entrypoint
+│   │   │       ├── controller/  # ProductController, login (REST controllers)
+│   │   │       ├── entities/    # Product (JPA entity)
+│   │   │       └── repository/  # ProductRepo
 │   │   └── resources/
-│   │       ├── static/          # Static assets (production frontend builds can be placed here)
+│   │       ├── static/          # Static assets (production frontend build gets copied here, see Step 12 of BACKEND_TODO.md)
 │   │       ├── templates/       # HTML templates if rendering server-side
 │   │       └── application.properties  # Spring Boot Configuration
 │   └── test/
 │       └── java/
 │           └── com/dakshin/billingbuddy/
 │               └── BillingBuddyApplicationTests.java
-├── frontend/                     # [RECOMMENDED] Frontend SPA (React, Vite, Next.js, etc.)
-│   ├── src/                     # React/Vue/Svelte components
-│   ├── package.json             # Frontend package manager config
-│   ├── vite.config.js / next.config.js
+├── frontend/                     # Frontend SPA — Vite + React (JSX), fully built, see "Features" above
+│   ├── src/
+│   │   ├── components/          # Layout, Modal, ProtectedRoute
+│   │   ├── context/              # AuthContext, ToastContext
+│   │   ├── pages/                # Dashboard, Billing, Invoices, InvoiceView, Products, Customers, Users, Reports, Settings, Login
+│   │   ├── services/             # Mock data layer today (localStorage); becomes the fetch-based API client per BACKEND_TODO.md
+│   │   └── utils/                 # gst.js (GST math), format.js
+│   ├── package.json
+│   ├── vite.config.js
 │   └── node_modules/
+├── BACKEND_TODO.md              # Step-by-step backend implementation plan + REST API contract
 ├── pom.xml                      # Maven Project Object Model (dependencies & plugins)
 ├── mvnw                         # Unix Maven Wrapper script
 ├── mvnw.cmd                     # Windows Maven Wrapper script
@@ -56,9 +109,9 @@ BillingBuddy/
 
 ---
 
-## 🖥️ Frontend Architecture Recommendation
+## 🖥️ Frontend Architecture
 
-Yes, you can and **should** start the frontend inside a dedicated subdirectory (e.g. `frontend/` or `client/`) directly under the `BillingBuddy` root folder, right next to `src/`.
+The frontend already lives in `frontend/` (Vite + React/JSX), a dedicated subdirectory right next to `src/`. It runs on `npm run dev` (port 5173) independently of the Spring Boot backend (port 8080).
 
 ### Advantages of this structure:
 1. **Separation of Concerns:** Keeps frontend dependencies (`package.json`, Node.js configurations, `node_modules`, framework files) completely isolated from backend Java files.
@@ -68,17 +121,11 @@ Yes, you can and **should** start the frontend inside a dedicated subdirectory (
    - Use a dev-server proxy in the frontend framework configuration to route `/api/*` requests to the backend server.
 4. **Simple Deployment Pipeline:** You can configure the `frontend-maven-plugin` in `pom.xml` to automatically build the frontend during Maven packaging and copy the production files into `src/main/resources/static` so that the backend JAR hosts the entire fullstack app.
 
-### Initializing the Frontend
-To start a React or Next.js application, navigate to the `BillingBuddy/` root folder and run:
-
-**For Vite + React:**
+### Running the Frontend
 ```powershell
-npm create vite@latest frontend -- --template react-ts # or react for vanilla JS
-```
-
-**For Next.js:**
-```powershell
-npx create-next-app@latest frontend
+cd frontend
+npm install   # first time only
+npm run dev   # starts Vite dev server on http://localhost:5173
 ```
 
 ---
