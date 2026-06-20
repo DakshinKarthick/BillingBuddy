@@ -4,17 +4,14 @@ import com.dakshin.billingbuddy.dto.LoginRequest;
 import com.dakshin.billingbuddy.dto.LoginResponse;
 import com.dakshin.billingbuddy.dto.UserResponse;
 import com.dakshin.billingbuddy.entities.User;
+import com.dakshin.billingbuddy.exception.AuthException;
+import com.dakshin.billingbuddy.exception.NotFoundException;
 import com.dakshin.billingbuddy.repository.UserRepo;
 import com.dakshin.billingbuddy.security.JwtUtil;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -33,10 +30,10 @@ public class AuthController {
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         User user = userRepo.findByUsername(request.username())
-                .orElseThrow(() -> new BadCredentialsException("Invalid username or password"));
+                .orElseThrow(() -> new AuthException("Invalid username or password"));
 
         if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPassword())) {
-            throw new BadCredentialsException("Invalid username or password");
+            throw new AuthException("Invalid username or password");
         }
 
         String token = jwtUtil.generateToken(user.getUsername(), user.getRole().name());
@@ -46,13 +43,8 @@ public class AuthController {
     @GetMapping("/me")
     public UserResponse me(Authentication authentication) {
         User user = userRepo.findByUsername(authentication.getName())
-                .orElseThrow(() -> new BadCredentialsException("User not found"));
+                .orElseThrow(() -> new NotFoundException("User not found"));
         return toResponse(user);
-    }
-
-    @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<Object> handleBadCredentials(BadCredentialsException ex) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", ex.getMessage()));
     }
 
     private UserResponse toResponse(User user) {
