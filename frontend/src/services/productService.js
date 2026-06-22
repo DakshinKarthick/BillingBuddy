@@ -1,60 +1,59 @@
-import { db } from './db'
+import { apiFetch } from './api'
 
-export function getAll() {
-  return db.readDb().products.slice().sort((a, b) => a.name.localeCompare(b.name))
+function fromApi(product) {
+  if (!product) return product
+  const { openingStock, ...rest } = product
+  return { ...rest, currentStock: openingStock }
 }
 
-export function getActive() {
-  return getAll().filter((p) => p.isActive)
+function toApi(product) {
+  const { currentStock, ...rest } = product
+  return { ...rest, openingStock: currentStock }
 }
 
-export function getById(id) {
-  return db.readDb().products.find((p) => p.id === Number(id))
+export async function getAll() {
+  const products = await apiFetch('/products')
+  return products.map(fromApi).sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export function search(query) {
-  const q = query.trim().toLowerCase()
+export async function getActive() {
+  const products = await getAll()
+  return products.filter((p) => p.isActive)
+}
+
+export async function getById(id) {
+  const products = await getAll()
+  return products.find((p) => p.id === Number(id))
+}
+
+export async function search(query) {
+  const q = query.trim()
   if (!q) return []
-  return getActive().filter(
-    (p) =>
-      p.name.toLowerCase().includes(q) ||
-      p.skuCode.toLowerCase().includes(q) ||
-      (p.barcode && p.barcode.includes(q)) ||
-      (p.localName && p.localName.includes(q))
-  )
+  const products = await apiFetch(`/products/search?q=${encodeURIComponent(q)}`)
+  return products.map(fromApi)
 }
 
-export function create(payload) {
-  const data = db.readDb()
-  const product = { ...payload, id: db.nextId(data.products), isActive: true }
-  data.products.push(product)
-  db.writeDb(data)
-  return product
+export async function create(payload) {
+  const created = await apiFetch('/products', { method: 'POST', body: toApi(payload) })
+  return fromApi(created)
 }
 
-export function update(id, payload) {
-  const data = db.readDb()
-  const idx = data.products.findIndex((p) => p.id === Number(id))
-  if (idx === -1) throw new Error('Product not found')
-  data.products[idx] = { ...data.products[idx], ...payload, id: Number(id) }
-  db.writeDb(data)
-  return data.products[idx]
+export async function update(id, payload) {
+  const updated = await apiFetch(`/products/${id}`, { method: 'PUT', body: toApi(payload) })
+  return fromApi(updated)
 }
 
-export function remove(id) {
-  const data = db.readDb()
-  data.products = data.products.filter((p) => p.id !== Number(id))
-  db.writeDb(data)
+export async function remove(id) {
+  await apiFetch(`/products/${id}`, { method: 'DELETE' })
 }
 
-export function adjustStock(id, qtyDelta) {
-  const data = db.readDb()
-  const idx = data.products.findIndex((p) => p.id === Number(id))
-  if (idx === -1) return
-  data.products[idx].currentStock = (data.products[idx].currentStock || 0) + qtyDelta
-  db.writeDb(data)
+export async function getLowStock() {
+  const products = await apiFetch('/products/low-stock')
+  return products.map(fromApi)
 }
 
-export function getLowStock() {
-  return getActive().filter((p) => p.currentStock <= p.reorderLevel)
+// Push the current product master out to the public StockViewer web catalog
+// (Supabase). ADMIN only. Returns { published, removed, skipped }.
+export async function publishToWeb() {
+  return apiFetch('/catalog/publish', { method: 'POST' })
 }

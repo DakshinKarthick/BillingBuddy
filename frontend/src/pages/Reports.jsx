@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as invoiceService from '../services/invoiceService'
 import { formatCurrency } from '../utils/format'
 
@@ -15,8 +15,18 @@ function todayDateIso() {
 export default function Reports() {
   const [from, setFrom] = useState(startOfMonthIso())
   const [to, setTo] = useState(todayDateIso())
+  const [summary, setSummary] = useState({
+    totalSales: 0,
+    invoiceCount: 0,
+    totalTax: 0,
+    rateBreakup: []
+  })
 
-  const summary = useMemo(() => invoiceService.getGstSummary(from, to), [from, to])
+  useEffect(() => {
+    invoiceService.getGstSummary(from, to)
+      .then(setSummary)
+      .catch(console.error)
+  }, [from, to])
 
   return (
     <div>

@@ -1,34 +1,22 @@
-import { db } from './db'
+import { apiFetch } from './api'
 
-export function getAll() {
-  return db.readDb().customers.slice().sort((a, b) => a.name.localeCompare(b.name))
+export async function getAll() {
+  return await apiFetch('/customers')
 }
 
-export function getById(id) {
-  return db.readDb().customers.find((c) => c.id === Number(id))
+export async function getById(id) {
+  const all = await getAll()
+  return all.find((c) => c.id === Number(id))
 }
 
-export function create(payload) {
-  const data = db.readDb()
-  const customer = { ...payload, id: db.nextId(data.customers) }
-  data.customers.push(customer)
-  db.writeDb(data)
-  return customer
+export async function create(payload) {
+  return await apiFetch('/customers', { method: 'POST', body: payload })
 }
 
-export function update(id, payload) {
-  const data = db.readDb()
-  const idx = data.customers.findIndex((c) => c.id === Number(id))
-  if (idx === -1) throw new Error('Customer not found')
-  data.customers[idx] = { ...data.customers[idx], ...payload, id: Number(id) }
-  db.writeDb(data)
-  return data.customers[idx]
+export async function update(id, payload) {
+  return await apiFetch(`/customers/${id}`, { method: 'PUT', body: payload })
 }
 
-export function remove(id) {
-  const data = db.readDb()
-  const target = data.customers.find((c) => c.id === Number(id))
-  if (target?.isDefault) throw new Error('The default Walk-in Customer cannot be removed')
-  data.customers = data.customers.filter((c) => c.id !== Number(id))
-  db.writeDb(data)
+export async function remove(id) {
+  return await apiFetch(`/customers/${id}`, { method: 'DELETE' })
 }

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import * as invoiceService from '../services/invoiceService'
@@ -8,16 +8,20 @@ import { formatCurrency, formatDateTime } from '../utils/format'
 
 export default function Dashboard() {
   const { user, hasRole } = useAuth()
-  const isStaffOnly = user.role === 'CASHIER'
 
-  const summary = useMemo(() => invoiceService.getTodaysSummary(isStaffOnly ? user.id : null), [user, isStaffOnly])
-  const recentInvoices = useMemo(() => {
-    const all = isStaffOnly ? invoiceService.getByUser(user.id) : invoiceService.getAll()
-    return all.slice(0, 5)
-  }, [user, isStaffOnly])
-  const lowStock = useMemo(() => productService.getLowStock(), [])
-  const totalProducts = useMemo(() => productService.getActive().length, [])
-  const totalCustomers = useMemo(() => customerService.getAll().length, [])
+  const [summary, setSummary] = useState({ count: 0, total: 0 })
+  const [recentInvoices, setRecentInvoices] = useState([])
+  const [lowStock, setLowStock] = useState([])
+  const [totalProducts, setTotalProducts] = useState(0)
+  const [totalCustomers, setTotalCustomers] = useState(0)
+
+  useEffect(() => {
+    invoiceService.getTodaysSummary().then(setSummary).catch(console.error)
+    invoiceService.getAll().then((all) => setRecentInvoices(all.slice(0, 5))).catch(console.error)
+    productService.getLowStock().then(setLowStock).catch(console.error)
+    productService.getActive().then((products) => setTotalProducts(products.length)).catch(console.error)
+    customerService.getAll().then((c) => setTotalCustomers(c.length)).catch(console.error)
+  }, [])
 
   return (
     <div>

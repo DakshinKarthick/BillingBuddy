@@ -1,30 +1,32 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
 import * as invoiceService from '../services/invoiceService'
 import * as customerService from '../services/customerService'
 import { formatCurrency, formatDateTime } from '../utils/format'
 
 export default function Invoices() {
-  const { user } = useAuth()
   const [query, setQuery] = useState('')
+  const [invoices, setInvoices] = useState([])
+  const [customersById, setCustomersById] = useState({})
 
-  const customersById = useMemo(() => {
-    const map = {}
-    customerService.getAll().forEach((c) => (map[c.id] = c.name))
-    return map
+  useEffect(() => {
+    invoiceService.getAll().then(setInvoices).catch(console.error)
+    customerService.getAll().then((customers) => {
+      const map = {}
+      customers.forEach((c) => (map[c.id] = c.name))
+      setCustomersById(map)
+    }).catch(console.error)
   }, [])
 
-  const invoices = useMemo(() => {
-    const all = user.role === 'CASHIER' ? invoiceService.getByUser(user.id) : invoiceService.getAll()
+  const filteredInvoices = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return all
-    return all.filter(
+    if (!q) return invoices
+    return invoices.filter(
       (inv) =>
         inv.invoiceNumber.toLowerCase().includes(q) ||
         (customersById[inv.customerId] || '').toLowerCase().includes(q)
     )
-  }, [user, query, customersById])
+  }, [invoices, query, customersById])
 
   return (
     <div>
@@ -53,14 +55,14 @@ export default function Invoices() {
             </tr>
           </thead>
           <tbody>
-            {invoices.length === 0 && (
+            {filteredInvoices.length === 0 && (
               <tr>
                 <td colSpan={8} className="text-center hint-text" style={{ padding: 28 }}>
                   No invoices found.
                 </td>
               </tr>
             )}
-            {invoices.map((inv) => (
+            {filteredInvoices.map((inv) => (
               <tr key={inv.id}>
                 <td>{inv.invoiceNumber}</td>
                 <td>{formatDateTime(inv.date)}</td>

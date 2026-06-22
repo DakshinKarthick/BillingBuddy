@@ -26,9 +26,25 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    // Allow the Tauri desktop webview (origin tauri.localhost) and local dev to call
+    // the API cross-origin. The bundled app's webview is a different origin from :8080.
+    @Bean
+    public org.springframework.web.cors.CorsConfigurationSource corsConfigurationSource() {
+        var cors = new org.springframework.web.cors.CorsConfiguration();
+        cors.setAllowedOriginPatterns(java.util.List.of(
+                "http://localhost:*", "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"));
+        cors.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        cors.setAllowedHeaders(java.util.List.of("*"));
+        cors.setAllowCredentials(true);
+        var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", cors);
+        return source;
+    }
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
         http
+            .cors(org.springframework.security.config.Customizer.withDefaults())
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .exceptionHandling(eh -> eh
@@ -39,7 +55,7 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
-                .requestMatchers("/api/v1/users/**", "/api/v1/settings/**").hasRole("ADMIN")
+                .requestMatchers("/api/v1/users/**", "/api/v1/settings/**", "/api/v1/catalog/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/products/**", "/api/v1/customers/**").hasAnyRole("ADMIN", "MANAGER")
                 .requestMatchers(HttpMethod.PUT, "/api/v1/products/**", "/api/v1/customers/**").hasAnyRole("ADMIN", "MANAGER")
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/products/**", "/api/v1/customers/**").hasAnyRole("ADMIN", "MANAGER")

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as userService from '../services/userService'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -10,12 +10,23 @@ const EMPTY_FORM = { username: '', fullName: '', password: '', role: 'CASHIER' }
 export default function Users() {
   const { user: currentUser } = useAuth()
   const { showToast } = useToast()
-  const [users, setUsers] = useState(() => userService.getAll())
+  const [users, setUsers] = useState([])
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [error, setError] = useState('')
 
-  const refresh = () => setUsers(userService.getAll())
+  const refresh = async () => {
+    try {
+      const data = await userService.getAll()
+      setUsers(data)
+    } catch (err) {
+      showToast(err.message, 'error')
+    }
+  }
+
+  useEffect(() => {
+    refresh()
+  }, [])
 
   const openCreate = () => {
     setEditing('new')
@@ -32,7 +43,7 @@ export default function Users() {
   const closeModal = () => setEditing(null)
   const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }))
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.username.trim() || !form.fullName.trim()) {
       setError('Username and full name are required')
       return
@@ -43,33 +54,33 @@ export default function Users() {
     }
     try {
       if (editing === 'new') {
-        userService.create(form)
+        await userService.create(form)
         showToast('User created', 'success')
       } else {
-        userService.update(editing, form, currentUser.id)
+        await userService.update(editing, form)
         showToast('User updated', 'success')
       }
-      refresh()
+      await refresh()
       closeModal()
     } catch (err) {
       setError(err.message)
     }
   }
 
-  const handleToggleActive = (u) => {
+  const handleToggleActive = async (u) => {
     try {
-      userService.update(u.id, { active: !u.active }, currentUser.id)
-      refresh()
+      await userService.update(u.id, { active: !u.active })
+      await refresh()
     } catch (err) {
       showToast(err.message, 'error')
     }
   }
 
-  const handleDelete = (u) => {
+  const handleDelete = async (u) => {
     if (!window.confirm(`Delete user "${u.username}"?`)) return
     try {
-      userService.remove(u.id, currentUser.id)
-      refresh()
+      await userService.remove(u.id)
+      await refresh()
       showToast('User deleted', 'success')
     } catch (err) {
       showToast(err.message, 'error')

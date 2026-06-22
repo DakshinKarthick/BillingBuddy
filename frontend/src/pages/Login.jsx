@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useLocation, Navigate } from 'react-router-dom'
+import { useNavigate, useLocation, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
 const defaultRouteFor = (role) => (role === 'CASHIER' ? '/billing' : '/')
@@ -14,11 +14,11 @@ export default function Login() {
 
   if (user) return <Navigate to={location.state?.from || defaultRouteFor(user.role)} replace />
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
     try {
-      const loggedIn = login(username, password)
+      const loggedIn = await login(username, password)
       navigate(location.state?.from || defaultRouteFor(loggedIn.role), { replace: true })
     } catch (err) {
       setError(err.message)
@@ -62,6 +62,9 @@ export default function Login() {
           admin / admin123 (Admin)<br />
           manager / manager123 (Manager)<br />
           cashier / cashier123 (Cashier)
+        </div>
+        <div style={{ marginTop: 12, textAlign: 'center' }}>
+          <Link to="/setup" style={{ fontSize: 13 }}>⚙ Database setup</Link>
         </div>
       </div>
     </div>

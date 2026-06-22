@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import * as productService from '../services/productService'
 import { useToast } from '../context/ToastContext'
+import { useAuth } from '../context/AuthContext'
 import Modal from '../components/Modal'
 import { formatCurrency } from '../utils/format'
 import { GST_RATES } from '../utils/gst'
@@ -23,13 +24,22 @@ const EMPTY_FORM = {
 
 export default function Products() {
   const { showToast } = useToast()
-  const [products, setProducts] = useState(() => productService.getAll())
+  const { hasRole } = useAuth()
+  const [products, setProducts] = useState([])
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [error, setError] = useState('')
+  const [publishing, setPublishing] = useState(false)
 
-  const refresh = () => setProducts(productService.getAll())
+  const refresh = () => {
+    productService.getAll().then(setProducts).catch((err) => showToast(err.message, 'error'))
+  }
+
+  useEffect(() => {
+    refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh is stable enough for this page
+  }, [])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -53,7 +63,7 @@ export default function Products() {
 
   const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }))
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.skuCode.trim() || !form.name.trim()) {
       setError('SKU and Name are required')
       return
@@ -69,10 +79,10 @@ export default function Products() {
     }
     try {
       if (editing === 'new') {
-        productService.create(payload)
+        await productService.create(payload)
         showToast('Product added', 'success')
       } else {
-        productService.update(editing, payload)
+        await productService.update(editing, payload)
         showToast('Product updated', 'success')
       }
       refresh()
@@ -82,11 +92,30 @@ export default function Products() {
     }
   }
 
-  const handleDelete = (product) => {
+  const handlePublish = async () => {
+    setPublishing(true)
+    try {
+      const { published, removed, skipped } = await productService.publishToWeb()
+      let msg = `Published ${published} product${published === 1 ? '' : 's'} to the web`
+      if (removed) msg += `, removed ${removed}`
+      if (skipped) msg += `, skipped ${skipped} (non-numeric SKU)`
+      showToast(msg, 'success')
+    } catch (err) {
+      showToast(err.message, 'error')
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  const handleDelete = async (product) => {
     if (!window.confirm(`Delete "${product.name}"? This cannot be undone.`)) return
-    productService.remove(product.id)
-    refresh()
-    showToast('Product deleted', 'success')
+    try {
+      await productService.remove(product.id)
+      refresh()
+      showToast('Product deleted', 'success')
+    } catch (err) {
+      showToast(err.message, 'error')
+    }
   }
 
   return (
@@ -101,6 +130,11 @@ export default function Products() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {hasRole('ADMIN') && (
+            <button className="btn" onClick={handlePublish} disabled={publishing} title="Push the catalog to the public StockViewer website">
+              {publishing ? 'Publishing…' : '⤴ Publish to Web'}
+            </button>
+          )}
           <button className="btn btn-primary" onClick={openCreate}>
             + Add Product
           </button>

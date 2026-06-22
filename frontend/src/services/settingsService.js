@@ -1,12 +1,9 @@
-import { db } from './db'
+import { apiFetch } from './api'
 
-export function getSettings() {
-  return db.readDb().settings
+export async function getSettings() {
+  return await apiFetch('/settings')
 }
 
-export function updateSettings(payload) {
-  const data = db.readDb()
-  data.settings = { ...data.settings, ...payload }
-  db.writeDb(data)
-  return data.settings
+export async function updateSettings(payload) {
+  return await apiFetch('/settings', { method: 'PUT', body: payload })
 }

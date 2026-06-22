@@ -1,0 +1,51 @@
+package com.dakshin.billingbuddy.entities;
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "store_settings")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class StoreSettings {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "company_name")
+    private String companyName;
+
+    private String address;
+
+    @Column(name = "gst_number")
+    private String gstNumber;
+
+    private String phone;
+
+    @Column(name = "invoice_prefix")
+    private String invoicePrefix;
+
+    @Column(name = "next_invoice_seq")
+    private Integer nextInvoiceSeq;
+
+    @Column(name = "default_gst_rate")
+    private Integer defaultGstRate;
+
+    /** Free text printed at the bottom of every invoice (terms, thank-you note). */
+    @Column(name = "invoice_footer", length = 500)
+    private String invoiceFooter;
+
+    /** Reorder level pre-filled when adding a new product. */
+    @Column(name = "default_reorder_level")
+    private Integer defaultReorderLevel;
+
+    /** When true, a saved bill prints automatically (silently, via kiosk printing). */
+    @Column(name = "auto_print")
+    private Boolean autoPrint;
+}

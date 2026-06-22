@@ -1,6 +1,9 @@
 package com.dakshin.billingbuddy.entities;
+
 import jakarta.persistence.*;
 import lombok.Data;
+
+import java.math.BigDecimal;
 
 @Entity
 @Table(name = "products")
@@ -26,13 +29,19 @@ public class Product {
     @Column(name = "unit_measure")
     private String unitMeasure;
 
+    @Column(name = "hsn_code")
+    private String hsnCode;
+
+    @Column(name = "gst_rate")
+    private BigDecimal gstRate;
+
     @Column(name = "purchase_rate")
-    private java.math.BigDecimal purchaseRate;
+    private BigDecimal purchaseRate;
 
     @Column(name = "selling_rate")
-    private java.math.BigDecimal sellingRate;
+    private BigDecimal sellingRate;
 
-    private java.math.BigDecimal mrp;
+    private BigDecimal mrp;
 
     @Column(name = "reorder_level")
     private Integer reorderLevel;
@@ -40,6 +49,12 @@ public class Product {
     @Column(name = "opening_stock")
     private Integer openingStock;
 
+    @Column(name = "current_stock")
+    private Integer currentStock;
+
     @Column(name = "is_active")
     private Boolean isActive;
+
+    @Version
+    private Long version;
 }

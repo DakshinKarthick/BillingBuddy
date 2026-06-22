@@ -6,8 +6,8 @@ const AuthContext = createContext(null)
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => authService.getSession())
 
-  const login = (username, password) => {
-    const loggedIn = authService.login(username, password)
+  const login = async (username, password) => {
+    const loggedIn = await authService.login(username, password)
     setUser(loggedIn)
     return loggedIn
   }

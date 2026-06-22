@@ -1,0 +1,21 @@
+package com.dakshin.billingbuddy.dto;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public record CreateInvoiceRequest(
+        @NotNull Long customerId,
+        @NotNull String paymentMode,
+        @NotEmpty @Valid List<LineItemRequest> items
+) {
+    public record LineItemRequest(
+            @NotNull Long productId,
+            @NotNull @Min(1) Integer qty,
+            BigDecimal discount
+    ) {}
+}

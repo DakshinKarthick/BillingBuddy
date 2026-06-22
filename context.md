@@ -36,17 +36,18 @@ GST-split totals) but redesigned with a modern web UI.
 
 ### Current implementation status
 
-The **frontend is fully built** (`/frontend`, Vite + React/JSX, plain CSS,
-`react-router-dom`) and runs standalone today against an in-browser mock data
-layer (`frontend/src/services/*.js`, backed by `localStorage`, seeded with
-demo users/products/customers on first load — see `frontend/src/services/db.js`).
-Demo logins: `admin/admin123`, `manager/manager123`, `cashier/cashier123`.
+The **frontend** (`/frontend`, Vite + React/JSX, plain CSS, `react-router-dom`)
+is wired to the **real REST API** through `frontend/src/services/*.js`
+(`apiFetch` → `/api/v1/...`, JWT stored in `localStorage`). Demo logins are seeded
+by the backend on startup: `admin/admin123`, `manager/manager123`,
+`cashier/cashier123`.
 
-The **backend is still a skeleton** (only a `Product` entity + a `/products`
-GET endpoint exist, no auth, no GST/invoice/user persistence). Building it out
-is tracked step-by-step in [BACKEND_TODO.md](BACKEND_TODO.md) — that document
-also defines the exact REST API contract the frontend's service layer expects,
-so wiring the real backend in later is a drop-in swap rather than a rewrite.
+The **backend is substantially implemented** (older notes and `BACKEND_TODO.md`
+predate this): JWT auth with role-based security, plus controllers/services for
+products, customers, invoices (server-side GST math), reports, settings, and users
+under `src/main/java/com/dakshin/billingbuddy/`. **Caveat:** the *live* PostgreSQL
+database was populated by a data migration and is **broader than the JPA entities** —
+see "Live Data Layer & Migrations" below before trusting the entity model.
 
 ---
 
@@ -97,9 +98,11 @@ BillingBuddy/
 │   │   ├── pages/                # Dashboard, Billing, Invoices, InvoiceView, Products, Customers, Users, Reports, Settings, Login
 │   │   ├── services/             # Mock data layer today (localStorage); becomes the fetch-based API client per BACKEND_TODO.md
 │   │   └── utils/                 # gst.js (GST math), format.js
+│   ├── src-tauri/              # Tauri 2 desktop shell (Rust) — see "Desktop App (Tauri)"
 │   ├── package.json
 │   ├── vite.config.js
 │   └── node_modules/
+├── scripts/                     # VANIGAM MDB → Postgres migration tools (Python + SQL) — see "Live Data Layer"
 ├── BACKEND_TODO.md              # Step-by-step backend implementation plan + REST API contract
 ├── pom.xml                      # Maven Project Object Model (dependencies & plugins)
 ├── mvnw                         # Unix Maven Wrapper script
@@ -149,6 +152,99 @@ npm run dev   # starts Vite dev server on http://localhost:5173
   ```powershell
   ./mvnw clean package
   ```
+
+---
+
+## 📊 Live Data Layer & Migrations (VANIGAM)
+
+The product/tax data was migrated from the shop's legacy Tamil POS, **VANIGAM**
+(a password-protected MS Access `.mdb`; path + password are kept out of this file —
+ask the owner). Anyone touching the DB must know:
+
+- **The live PostgreSQL schema is broader than the JPA entities.** Actual tables in
+  the `billingbuddy` DB: `account_ledger, audit_logs, company_profile, parties,
+  product_categories, products, purchase_headers, purchase_lines, sales_headers,
+  sales_lines, stock_ledger, tax_master, users`. **Treat the database as the source
+  of truth.** Some entities (e.g. `Customer`, `Invoice`) do **not** correspond to the
+  live tables (`parties`, `sales_headers`/`sales_lines`); reconciling the JPA layer
+  with the imported schema is still outstanding.
+- **`products`** holds **3226** rows. `sku_code` is `PRD-` + zero-padded-5 of the
+  original VANIGAM product code (`1` → `PRD-00001`, `1001` → `PRD-01001`). To recover
+  the legacy code: `regexp_replace(sku_code,'[^0-9]','','g')::int`.
+- **`tax_master`** holds the shop's 5 real GST slabs (`hsn_sac_code` =
+  `GST0/GST5/GST12/GST18/GST28`, rates 0/5/12/18/28%) **plus 15 pre-existing demo
+  rows** (laptops/phones, HSN-keyed) that the shop's products don't use.
+- **Tax linkage (done):** every product's `tax_id` + `gst_rate` was set from the
+  VANIGAM `Tax_Code` (sales tax). Distribution — 0%: 1138, 5%: 1754, 12%: 37,
+  18%: 293, 28%: 4.
+- **Tooling** in `scripts/` (reads the `.mdb` via pyodbc + the "Microsoft Access
+  Driver"): `explore_mdb.py` (introspect), `build_tax_link_sql.py` (generate),
+  `link_tax.sql` (the applied migration). Gotcha: imported rows have explicit ids, so
+  **reset id sequences before inserting**:
+  `setval(pg_get_serial_sequence('<table>','id'), max(id))`.
+
+---
+
+## 🌐 StockViewer Web Storefront Integration
+
+**StockViewer** (separate repo, React + Vite + **Supabase**, at
+`E:\Coding proj\web\StockViewer`) is a public read-only storefront. BillingBuddy is
+the **product master**; since it runs locally and the web is public, **Supabase is the
+bridge**:
+
+- **"Publish to Web"** (ADMIN only) — `POST /api/v1/catalog/publish` →
+  `CatalogPublishService` upserts active products into the Supabase `products` table
+  the storefront reads (button on the Products page). Config: `supabase.*` in
+  `application.properties`; the **secret/service_role** key is read from env var
+  `SUPABASE_SERVICE_KEY` (never the publishable key, never committed).
+- Column map: `sku_code`(numeric part)→`product_code`, `name`→`product_name`,
+  `local_name`→`tamil_name`, `mrp`→`mrp`, `selling_rate`→`selling_price`,
+  `current_stock`→`stock`.
+- ⚠️ **Known bug:** the publish parses `sku_code` as a plain integer, which fails for
+  the `PRD-…` format — it needs the same digit-extraction as the tax migration before
+  it will actually publish anything.
+
+---
+
+## 💻 Desktop App (Tauri)
+
+BillingBuddy is being packaged as a **Tauri 2** desktop app (Windows). The Tauri
+project lives in **`frontend/src-tauri/`** (bundle identifier
+`com.dakshin.billingbuddy`).
+
+- **Phase 1 (done):** Tauri wraps the Vite frontend. `cd frontend && npm run tauri dev`
+  opens a native window; the Vite `/api` proxy routes to Spring Boot on `:8080`, so the
+  Java backend + Postgres run separately (dev).
+- **Phase 2 — sidecar (implemented; final packaging is a local step):** in a
+  **bundled/release** build, `src-tauri/src/lib.rs` spawns the Spring Boot **fat JAR** on
+  startup (passing the saved DB config as `SPRING_DATASOURCE_*` env vars) and kills it on
+  exit. Wiring already in place:
+  - JAR: `mvnw package -DskipTests` → copy `target/BillingBuddy-*.jar` to
+    `frontend/src-tauri/backend/billingbuddy.jar` (bundled via `bundle.resources`;
+    git-ignored). Note: use `package` (not `clean package`) if the IDE's build daemon
+    locks `target/`.
+  - **CORS** enabled in `SecurityConfig` for the `tauri.localhost` origin; the frontend
+    uses a configurable API base (`window.__API_BASE__`, set in `main.jsx` from
+    `get_app_config` in prod) so the bundled webview reaches `:8080`.
+  - Dev (`cfg!(debug_assertions)`) does NOT spawn the sidecar — run the backend yourself.
+  - **Last mile (run locally; not yet done):** `jlink` a trimmed JRE into
+    `src-tauri/runtime/` so users don't need Java (launcher prefers it, else falls back to
+    `java` on PATH), then `npm run tauri build`. Postgres still installs/bundles separately.
+- **No Docker** — desktop apps ship as native installers (`.msi`/`.exe`).
+
+### Printing
+The desktop window enables WebView2 **kiosk printing** (`--kiosk-printing` in
+`additionalBrowserArgs`), so `window.print()` prints **silently to the Windows default
+printer** (no dialog). After a bill is saved the app navigates to the invoice and
+auto-prints when the **`auto_print`** store setting is on, then returns to billing. To
+change the printer, set the Windows default. Thermal/ESC-POS receipt printing would still
+need a native path.
+
+### Store settings (`store_settings`, in-DB, ADMIN)
+Beyond company/GST fields, three were added: **`invoice_footer`** (printed at the bottom of
+every bill), **`default_reorder_level`**, and **`auto_print`** (above). Edited on the
+Settings page. Separate from the **infra** config (DB connection) which lives in the
+Tauri-owned `app-config.json` — see "Live Data Layer".
 
 ---
 

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import * as customerService from '../services/customerService'
 import { useToast } from '../context/ToastContext'
 import Modal from '../components/Modal'
@@ -7,13 +7,24 @@ const EMPTY_FORM = { name: '', phone: '', address: '', gstNumber: '' }
 
 export default function Customers() {
   const { showToast } = useToast()
-  const [customers, setCustomers] = useState(() => customerService.getAll())
+  const [customers, setCustomers] = useState([])
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(EMPTY_FORM)
   const [error, setError] = useState('')
 
-  const refresh = () => setCustomers(customerService.getAll())
+  const refresh = async () => {
+    try {
+      const data = await customerService.getAll()
+      setCustomers(data)
+    } catch (err) {
+      showToast(err.message, 'error')
+    }
+  }
+
+  useEffect(() => {
+    refresh()
+  }, [])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -36,31 +47,31 @@ export default function Customers() {
   const closeModal = () => setEditing(null)
   const handleChange = (field, value) => setForm((prev) => ({ ...prev, [field]: value }))
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!form.name.trim()) {
       setError('Customer name is required')
       return
     }
     try {
       if (editing === 'new') {
-        customerService.create(form)
+        await customerService.create(form)
         showToast('Customer added', 'success')
       } else {
-        customerService.update(editing, form)
+        await customerService.update(editing, form)
         showToast('Customer updated', 'success')
       }
-      refresh()
+      await refresh()
       closeModal()
     } catch (err) {
       setError(err.message)
     }
   }
 
-  const handleDelete = (customer) => {
+  const handleDelete = async (customer) => {
     if (!window.confirm(`Delete "${customer.name}"?`)) return
     try {
-      customerService.remove(customer.id)
-      refresh()
+      await customerService.remove(customer.id)
+      await refresh()
       showToast('Customer deleted', 'success')
     } catch (err) {
       showToast(err.message, 'error')

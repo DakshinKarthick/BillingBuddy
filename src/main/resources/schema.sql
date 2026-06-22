@@ -167,6 +167,11 @@ CREATE TABLE app_users (
                            is_active BOOLEAN DEFAULT TRUE
 );
 
+-- 2026-06-21: product GST fields used by the billing UI; run manually
+-- against existing databases since spring.jpa.hibernate.ddl-auto=none.
+ALTER TABLE products ADD COLUMN IF NOT EXISTS hsn_code VARCHAR(20);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS gst_rate NUMERIC(5,2) DEFAULT 0.00;
+
 CREATE TABLE audit_logs (
                             id BIGSERIAL PRIMARY KEY,
                             user_id BIGINT REFERENCES app_users(id),

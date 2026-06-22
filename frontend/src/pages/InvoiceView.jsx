@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import * as invoiceService from '../services/invoiceService'
 import * as customerService from '../services/customerService'
 import * as settingsService from '../services/settingsService'
@@ -8,9 +8,58 @@ import { formatCurrency, formatDateTime } from '../utils/format'
 
 export default function InvoiceView() {
   const { id } = useParams()
-  const invoice = useMemo(() => invoiceService.getById(id), [id])
-  const settings = useMemo(() => settingsService.getSettings(), [])
-  const customer = useMemo(() => (invoice ? customerService.getById(invoice.customerId) : null), [invoice])
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const isAutoPrint = searchParams.get('print') === 'true'
+
+  const [invoice, setInvoice] = useState(null)
+  const [settings, setSettings] = useState(null)
+  const [customer, setCustomer] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const [inv, sets] = await Promise.all([
+          invoiceService.getById(id),
+          settingsService.getSettings()
+        ])
+        setInvoice(inv)
+        setSettings(sets)
+        
+        if (inv && inv.customerId) {
+          const cust = await customerService.getById(inv.customerId)
+          setCustomer(cust)
+        }
+      } catch (err) {
+        console.error(err)
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchData()
+  }, [id])
+
+  useEffect(() => {
+    if (isAutoPrint && invoice && settings && !loading) {
+      // Respect the store's "auto-print" setting; if off, the cashier prints manually.
+      if (settings.autoPrint === false) return
+      // After the print dialog closes (printed or cancelled), return to billing
+      // so the cashier is ready for the next customer.
+      const onAfterPrint = () => navigate('/billing')
+      window.addEventListener('afterprint', onAfterPrint)
+      // Small timeout to allow images/fonts to load before printing.
+      const timer = setTimeout(() => window.print(), 300)
+      return () => {
+        clearTimeout(timer)
+        window.removeEventListener('afterprint', onAfterPrint)
+      }
+    }
+  }, [isAutoPrint, invoice, settings, loading, navigate])
+
+  if (loading) {
+    return <div className="card card-pad">Loading invoice...</div>
+  }
 
   if (!invoice) {
     return (
@@ -26,8 +75,11 @@ export default function InvoiceView() {
   return (
     <div>
       <div className="toolbar no-print">
+        <Link to="/billing" className="btn">
+          ← New Bill
+        </Link>
         <Link to="/invoices" className="btn">
-          ← Back
+          Invoices
         </Link>
         <button className="btn btn-primary" onClick={() => window.print()}>
           Print Bill
@@ -37,10 +89,10 @@ export default function InvoiceView() {
       <div className="invoice-sheet">
         <div className="invoice-sheet-header">
           <div>
-            <h2>{settings.companyName}</h2>
-            <p className="hint-text">{settings.address}</p>
-            <p className="hint-text">Phone: {settings.phone}</p>
-            <p className="hint-text">GSTIN: {settings.gstNumber}</p>
+            <h2>{settings?.companyName}</h2>
+            <p className="hint-text">{settings?.address}</p>
+            <p className="hint-text">Phone: {settings?.phone}</p>
+            <p className="hint-text">GSTIN: {settings?.gstNumber}</p>
           </div>
           <div style={{ textAlign: 'right' }}>
             <h3>TAX INVOICE</h3>
@@ -127,8 +179,8 @@ export default function InvoiceView() {
           </div>
         </div>
 
-        <p className="hint-text" style={{ marginTop: 30, textAlign: 'center' }}>
-          Thank you for shopping with us!
+        <p className="hint-text" style={{ marginTop: 30, textAlign: 'center', whiteSpace: 'pre-line' }}>
+          {settings?.invoiceFooter || 'Thank you for shopping with us!'}
         </p>
       </div>
     </div>

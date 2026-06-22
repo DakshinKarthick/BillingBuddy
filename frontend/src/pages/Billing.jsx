@@ -15,7 +15,11 @@ export default function Billing() {
   const { showToast } = useToast()
   const navigate = useNavigate()
 
-  const [customers] = useState(() => customerService.getAll())
+  const [customers, setCustomers] = useState([])
+
+  useEffect(() => {
+    customerService.getAll().then(setCustomers).catch(console.error)
+  }, [])
   const [customerId, setCustomerId] = useState(1)
   const [paymentMode, setPaymentMode] = useState('CASH')
   const [query, setQuery] = useState('')
@@ -23,8 +27,22 @@ export default function Billing() {
   const [saving, setSaving] = useState(false)
   const searchRef = useRef(null)
 
-  const suggestions = useMemo(() => (query.trim() ? productService.search(query).slice(0, 8) : []), [query])
+  const [suggestions, setSuggestions] = useState([])
   const totals = useMemo(() => calcInvoiceTotals(cart), [cart])
+
+  useEffect(() => {
+    if (!query.trim()) {
+      setSuggestions([])
+      return
+    }
+    let cancelled = false
+    productService.search(query).then((results) => {
+      if (!cancelled) setSuggestions(results.slice(0, 8))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [query])
 
   const addToCart = (product) => {
     setCart((prev) => {
@@ -65,17 +83,19 @@ export default function Billing() {
     setQuery('')
   }
 
-  const saveBill = () => {
+  const saveBill = async () => {
     if (!cart.length) {
       showToast('Add at least one product to the bill', 'error')
       return
     }
     setSaving(true)
     try {
-      const invoice = invoiceService.create({ customerId, items: cart, paymentMode }, user)
+      const invoice = await invoiceService.create({ customerId, items: cart, paymentMode })
       showToast(`Bill ${invoice.invoiceNumber} saved`, 'success')
       clearBill()
-      navigate(`/invoices/${invoice.id}`)
+      // window.open('_blank') is blocked in the Tauri webview, so navigate in-app to
+      // the printable invoice; it auto-prints, then returns here for the next bill.
+      navigate(`/invoices/${invoice.id}?print=true`)
     } catch (err) {
       showToast(err.message, 'error')
     } finally {
