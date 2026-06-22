@@ -5,10 +5,22 @@ import { useToast } from '../context/ToastContext'
 import * as productService from '../services/productService'
 import * as customerService from '../services/customerService'
 import * as invoiceService from '../services/invoiceService'
+import * as settingsService from '../services/settingsService'
 import { calcLineItem, calcInvoiceTotals } from '../utils/gst'
 import { formatCurrency } from '../utils/format'
 
 const PAYMENT_MODES = ['CASH', 'CARD', 'UPI', 'CREDIT']
+
+// Today's local date as YYYY-MM-DD, for the <input type="date"> value.
+const todayStr = () => new Date().toLocaleDateString('en-CA')
+
+// Combine a picked YYYY-MM-DD with the current local time → ISO instant for the bill.
+function billDateToIso(dateStr) {
+  const now = new Date()
+  const d = new Date(`${dateStr}T00:00:00`)
+  d.setHours(now.getHours(), now.getMinutes(), now.getSeconds(), 0)
+  return d.toISOString()
+}
 
 export default function Billing() {
   const { user } = useAuth()
@@ -22,10 +34,19 @@ export default function Billing() {
   }, [])
   const [customerId, setCustomerId] = useState(1)
   const [paymentMode, setPaymentMode] = useState('CASH')
+  const [billDate, setBillDate] = useState(todayStr)
   const [query, setQuery] = useState('')
   const [cart, setCart] = useState([])
   const [saving, setSaving] = useState(false)
+  const [shortcutsEnabled, setShortcutsEnabled] = useState(true)
+  const [highlightedIndex, setHighlightedIndex] = useState(0)
   const searchRef = useRef(null)
+
+  useEffect(() => {
+    settingsService.getSettings()
+      .then((s) => setShortcutsEnabled(s.keyboardShortcutsEnabled !== false))
+      .catch(() => {})
+  }, [])
 
   const [suggestions, setSuggestions] = useState([])
   const totals = useMemo(() => calcInvoiceTotals(cart), [cart])
@@ -81,6 +102,7 @@ export default function Billing() {
     setCustomerId(1)
     setPaymentMode('CASH')
     setQuery('')
+    setBillDate(todayStr())
   }
 
   const saveBill = async () => {
@@ -90,7 +112,7 @@ export default function Billing() {
     }
     setSaving(true)
     try {
-      const invoice = await invoiceService.create({ customerId, items: cart, paymentMode })
+      const invoice = await invoiceService.create({ customerId, items: cart, paymentMode, date: billDateToIso(billDate) })
       showToast(`Bill ${invoice.invoiceNumber} saved`, 'success')
       clearBill()
       // window.open('_blank') is blocked in the Tauri webview, so navigate in-app to
@@ -103,15 +125,40 @@ export default function Billing() {
     }
   }
 
+  // Search box: ↓/↑ move the highlight, Enter adds it (also handles barcode-scanner
+  // "type code + Enter"), Esc clears.
+  const onSearchKeyDown = (e) => {
+    if (!shortcutsEnabled || !suggestions.length) return
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      setHighlightedIndex((i) => Math.min(i + 1, suggestions.length - 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setHighlightedIndex((i) => Math.max(i - 1, 0))
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      const p = suggestions[highlightedIndex] || suggestions[0]
+      if (p) addToCart(p)
+    } else if (e.key === 'Escape') {
+      setQuery('')
+    }
+  }
+
   useEffect(() => {
+    if (!shortcutsEnabled) return
     const handler = (e) => {
       if (e.ctrlKey && e.key.toLowerCase() === 's') {
         e.preventDefault()
         saveBill()
-      }
-      if (e.ctrlKey && e.key.toLowerCase() === 'n') {
+      } else if (e.ctrlKey && e.key.toLowerCase() === 'n') {
         e.preventDefault()
         clearBill()
+      } else if (e.key === 'F2') {
+        e.preventDefault()
+        searchRef.current?.focus()
+      } else if (e.key === 'F9') {
+        e.preventDefault()
+        saveBill()
       }
     }
     window.addEventListener('keydown', handler)
@@ -143,7 +190,7 @@ export default function Billing() {
         </div>
         <div className="form-row" style={{ marginBottom: 0 }}>
           <label>Bill Date</label>
-          <input type="text" value={new Date().toLocaleDateString('en-IN')} disabled />
+          <input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} />
         </div>
       </div>
 
@@ -155,13 +202,23 @@ export default function Billing() {
               type="text"
               placeholder="Search product by name, SKU or barcode..."
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setHighlightedIndex(0)
+              }}
+              onKeyDown={onSearchKeyDown}
               autoFocus
             />
             {suggestions.length > 0 && (
               <div className="search-suggestions">
-                {suggestions.map((p) => (
-                  <div key={p.id} className="search-suggestion-item" onClick={() => addToCart(p)}>
+                {suggestions.map((p, idx) => (
+                  <div
+                    key={p.id}
+                    className="search-suggestion-item"
+                    style={idx === highlightedIndex ? { background: '#e8f0fe' } : undefined}
+                    onMouseEnter={() => setHighlightedIndex(idx)}
+                    onClick={() => addToCart(p)}
+                  >
                     <span>
                       {p.name} <span className="hint-text">({p.skuCode})</span>
                     </span>

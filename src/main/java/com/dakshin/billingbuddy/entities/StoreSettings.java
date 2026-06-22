@@ -48,4 +48,16 @@ public class StoreSettings {
     /** When true, a saved bill prints automatically (silently, via kiosk printing). */
     @Column(name = "auto_print")
     private Boolean autoPrint;
+
+    /** Supabase project URL for "Publish to Web" (overrides application.properties). */
+    @Column(name = "supabase_url")
+    private String supabaseUrl;
+
+    /** Supabase secret (service_role) key for publishing. */
+    @Column(name = "supabase_service_key", length = 500)
+    private String supabaseServiceKey;
+
+    /** When true, the billing screen's keyboard shortcuts are active. */
+    @Column(name = "keyboard_shortcuts_enabled")
+    private Boolean keyboardShortcutsEnabled;
 }

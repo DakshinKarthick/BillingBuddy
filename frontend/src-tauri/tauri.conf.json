@@ -31,7 +31,8 @@
     "active": true,
     "targets": "all",
     "resources": [
-      "backend/billingbuddy.jar"
+      "backend/billingbuddy.jar",
+      "runtime/**/*"
     ],
     "icon": [
       "icons/32x32.png",

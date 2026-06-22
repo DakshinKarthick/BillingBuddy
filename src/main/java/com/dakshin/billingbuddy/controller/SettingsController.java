@@ -34,6 +34,9 @@ public class SettingsController {
         existing.setInvoiceFooter(settings.getInvoiceFooter());
         existing.setDefaultReorderLevel(settings.getDefaultReorderLevel());
         existing.setAutoPrint(settings.getAutoPrint());
+        existing.setSupabaseUrl(settings.getSupabaseUrl());
+        existing.setSupabaseServiceKey(settings.getSupabaseServiceKey());
+        existing.setKeyboardShortcutsEnabled(settings.getKeyboardShortcutsEnabled());
         // Don't allow setting nextInvoiceSeq from this endpoint
         return settingsRepo.save(existing);
     }

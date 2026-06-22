@@ -62,7 +62,8 @@ public class InvoiceService {
         }
 
         // Lock settings row and generate invoice number
-        StoreSettings settings = settingsRepo.findById(1L)
+        // Pessimistic lock so concurrent cashiers can't grab the same invoice number.
+        StoreSettings settings = settingsRepo.findByIdForUpdate(1L)
                 .orElseThrow(() -> new NotFoundException("Settings not configured"));
         String invoiceNumber = settings.getInvoicePrefix() + "-"
                 + String.format("%05d", settings.getNextInvoiceSeq());
@@ -113,7 +114,7 @@ public class InvoiceService {
         // Build and persist invoice
         Invoice invoice = Invoice.builder()
                 .invoiceNumber(invoiceNumber)
-                .date(Instant.now())
+                .date(request.date() != null ? request.date() : Instant.now())
                 .customer(customer)
                 .paymentMode(paymentMode)
                 .createdBy(user)

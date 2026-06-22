@@ -6,11 +6,13 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 
 public record CreateInvoiceRequest(
         @NotNull Long customerId,
         @NotNull String paymentMode,
+        Instant date,
         @NotEmpty @Valid List<LineItemRequest> items
 ) {
     public record LineItemRequest(

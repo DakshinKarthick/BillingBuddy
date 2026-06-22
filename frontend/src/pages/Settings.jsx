@@ -23,6 +23,7 @@ export default function Settings() {
         defaultGstRate: Number(form.defaultGstRate),
         defaultReorderLevel: Number(form.defaultReorderLevel) || 0,
         autoPrint: !!form.autoPrint,
+        keyboardShortcutsEnabled: form.keyboardShortcutsEnabled !== false,
       })
       showToast('Settings saved', 'success')
     } catch (err) {
@@ -102,7 +103,50 @@ export default function Settings() {
           </div>
         </div>
         <p className="hint-text">Next invoice number will be: {form.invoicePrefix}-{String(form.nextInvoiceSeq).padStart(5, '0')}</p>
-        <button type="submit" className="btn btn-primary" style={{ marginTop: 12 }}>
+
+        <hr style={{ margin: '20px 0', border: 0, borderTop: '1px solid #eee' }} />
+        <h3 style={{ marginBottom: 4 }}>Web Publishing (Supabase)</h3>
+        <p className="hint-text" style={{ marginBottom: 12 }}>
+          Used by Products → Publish to Web. Paste your Supabase <strong>secret</strong> (service_role)
+          key — never the publishable one.
+        </p>
+        <div className="form-row">
+          <label>Supabase URL</label>
+          <input
+            type="text"
+            placeholder="https://xxxx.supabase.co"
+            value={form.supabaseUrl || ''}
+            onChange={(e) => handleChange('supabaseUrl', e.target.value)}
+          />
+        </div>
+        <div className="form-row">
+          <label>Supabase Secret Key</label>
+          <input
+            type="password"
+            placeholder="sb_secret_…"
+            value={form.supabaseServiceKey || ''}
+            onChange={(e) => handleChange('supabaseServiceKey', e.target.value)}
+          />
+        </div>
+
+        <hr style={{ margin: '20px 0', border: 0, borderTop: '1px solid #eee' }} />
+        <h3 style={{ marginBottom: 4 }}>Keyboard Shortcuts (billing screen)</h3>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <input
+            type="checkbox"
+            checked={form.keyboardShortcutsEnabled !== false}
+            onChange={(e) => handleChange('keyboardShortcutsEnabled', e.target.checked)}
+            style={{ width: 'auto' }}
+          />
+          Enable keyboard shortcuts
+        </label>
+        <ul className="hint-text" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.8 }}>
+          <li><kbd>↓</kbd>/<kbd>↑</kbd> move through search results, <kbd>Enter</kbd> adds the highlighted one (also handles a barcode scanner)</li>
+          <li><kbd>Esc</kbd> clears the search</li>
+          <li><kbd>F2</kbd> focus search&nbsp;·&nbsp;<kbd>F9</kbd> or <kbd>Ctrl</kbd>+<kbd>S</kbd> save &amp; print&nbsp;·&nbsp;<kbd>Ctrl</kbd>+<kbd>N</kbd> new bill</li>
+        </ul>
+
+        <button type="submit" className="btn btn-primary" style={{ marginTop: 16 }}>
           Save Settings
         </button>
       </form>

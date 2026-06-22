@@ -1,8 +1,10 @@
 package com.dakshin.billingbuddy.service;
 
 import com.dakshin.billingbuddy.entities.Product;
+import com.dakshin.billingbuddy.entities.StoreSettings;
 import com.dakshin.billingbuddy.exception.BadRequestException;
 import com.dakshin.billingbuddy.repository.ProductRepo;
+import com.dakshin.billingbuddy.repository.StoreSettingsRepo;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
@@ -51,27 +53,35 @@ public class CatalogPublishService {
     private static final int DELETE_BATCH = 200;
 
     private final ProductRepo productRepo;
-    private final String supabaseUrl;
-    private final String serviceKey;
+    private final StoreSettingsRepo settingsRepo;
+    private final String defaultUrl;
+    private final String defaultKey;
     private final String table;
 
     public CatalogPublishService(
             ProductRepo productRepo,
+            StoreSettingsRepo settingsRepo,
             @Value("${supabase.url:}") String supabaseUrl,
             @Value("${supabase.service-key:}") String serviceKey,
             @Value("${supabase.products-table:products}") String table) {
         this.productRepo = productRepo;
-        this.supabaseUrl = supabaseUrl;
-        this.serviceKey = serviceKey;
+        this.settingsRepo = settingsRepo;
+        this.defaultUrl = supabaseUrl;
+        this.defaultKey = serviceKey;
         this.table = table;
     }
 
     public PublishResult publish() {
+        // Prefer values saved in Settings (DB); fall back to application.properties / env.
+        StoreSettings settings = settingsRepo.findById(1L).orElse(null);
+        String supabaseUrl = (settings != null && !isBlank(settings.getSupabaseUrl()))
+                ? settings.getSupabaseUrl() : defaultUrl;
+        String serviceKey = (settings != null && !isBlank(settings.getSupabaseServiceKey()))
+                ? settings.getSupabaseServiceKey() : defaultKey;
         if (isBlank(supabaseUrl) || isBlank(serviceKey)) {
             throw new BadRequestException(
-                    "Supabase isn't configured. Set supabase.url and supabase.service-key "
-                            + "(env var SUPABASE_SERVICE_KEY) before publishing — use the project's "
-                            + "secret/service_role key, not the publishable one.");
+                    "Supabase isn't configured. Enter the Supabase URL and secret (service_role) key "
+                            + "in Settings → Web Publishing, then publish again.");
         }
 
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -157,8 +167,12 @@ public class CatalogPublishService {
 
     private static Long numericSku(String sku) {
         if (sku == null) return null;
+        // SKUs look like "PRD-01001" — pull out the digits so they map to the web bigint
+        // product_code (1001). A plain Long.parseLong would skip every PRD-... product.
+        String digits = sku.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) return null;
         try {
-            return Long.parseLong(sku.trim());
+            return Long.parseLong(digits);
         } catch (NumberFormatException e) {
             return null;
         }

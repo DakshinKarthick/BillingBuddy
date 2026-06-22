@@ -58,12 +58,21 @@ pub fn run() {
                         .build(),
                 )?;
             } else {
-                // Bundled: start the backend sidecar and remember it for cleanup.
-                match spawn_backend(app.handle()) {
-                    Ok(child) => {
-                        *app.state::<BackendChild>().0.lock().unwrap() = Some(child);
+                // Bundled: only run a local backend if THIS PC is the server (its API URL
+                // points at localhost). Cashier PCs point at the server's IP and skip this —
+                // they're thin clients (no Java, no Postgres needed locally).
+                let cfg = config::load(app.handle());
+                let is_server = cfg.api_base_url.contains("localhost")
+                    || cfg.api_base_url.contains("127.0.0.1");
+                if is_server {
+                    match spawn_backend(app.handle()) {
+                        Ok(child) => {
+                            *app.state::<BackendChild>().0.lock().unwrap() = Some(child);
+                        }
+                        Err(e) => log::error!("could not start backend sidecar: {e}"),
                     }
-                    Err(e) => log::error!("could not start backend sidecar: {e}"),
+                } else {
+                    log::info!("client mode: using remote backend at {}", cfg.api_base_url);
                 }
             }
             Ok(())
