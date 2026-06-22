@@ -57,12 +57,6 @@ export default function Login() {
             Sign In
           </button>
         </form>
-        <div className="login-demo-hint">
-          Demo accounts:<br />
-          admin / admin123 (Admin)<br />
-          manager / manager123 (Manager)<br />
-          cashier / cashier123 (Cashier)
-        </div>
         <div style={{ marginTop: 12, textAlign: 'center' }}>
           <Link to="/setup" style={{ fontSize: 13 }}>⚙ Database setup</Link>
         </div>
