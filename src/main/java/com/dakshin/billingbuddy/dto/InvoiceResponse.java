@@ -25,6 +25,7 @@ public record InvoiceResponse(
     public record ItemResponse(
             Long productId,
             String name,
+            String localName,
             String skuCode,
             BigDecimal mrp,
             BigDecimal rate,

@@ -47,6 +47,12 @@ public class AuthController {
         return toResponse(user);
     }
 
+    /** Public liveness probe — the desktop frontend polls this until the backend is ready. */
+    @GetMapping("/health")
+    public java.util.Map<String, String> health() {
+        return java.util.Map.of("status", "ok");
+    }
+
     private UserResponse toResponse(User user) {
         return new UserResponse(user.getId(), user.getUsername(), user.getFullName(), user.getRole());
     }

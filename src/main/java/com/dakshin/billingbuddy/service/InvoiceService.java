@@ -98,6 +98,7 @@ public class InvoiceService {
             InvoiceItem item = InvoiceItem.builder()
                     .productId(product.getId())
                     .name(product.getName())
+                    .localName(product.getLocalName())
                     .skuCode(product.getSkuCode())
                     .mrp(product.getMrp())
                     .rate(product.getSellingRate())
@@ -239,6 +240,7 @@ public class InvoiceService {
                 .map(item -> new InvoiceResponse.ItemResponse(
                         item.getProductId(),
                         item.getName(),
+                        item.getLocalName(),
                         item.getSkuCode(),
                         item.getMrp(),
                         item.getRate(),

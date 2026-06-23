@@ -105,6 +105,38 @@ export default function Settings() {
         <p className="hint-text">Next invoice number will be: {form.invoicePrefix}-{String(form.nextInvoiceSeq).padStart(5, '0')}</p>
 
         <hr style={{ margin: '20px 0', border: 0, borderTop: '1px solid #eee' }} />
+        <h3 style={{ marginBottom: 4 }}>Local Language (Tamil) Settings</h3>
+        <p className="hint-text" style={{ marginBottom: 12 }}>
+          These are used on the printed invoice when the cashier switches to the Local language in the sidebar.
+        </p>
+        <div className="form-row">
+          <label>Local Company Name</label>
+          <input type="text" value={form.localCompanyName || ''} onChange={(e) => handleChange('localCompanyName', e.target.value)} />
+        </div>
+        <div className="form-row">
+          <label>Local Address</label>
+          <textarea rows={2} value={form.localAddress || ''} onChange={(e) => handleChange('localAddress', e.target.value)} />
+        </div>
+        <div className="form-grid">
+          <div className="form-row">
+            <label>Column: Item</label>
+            <input type="text" value={form.localColItem || ''} placeholder="e.g. பொருள்" onChange={(e) => handleChange('localColItem', e.target.value)} />
+          </div>
+          <div className="form-row">
+            <label>Column: Qty</label>
+            <input type="text" value={form.localColQty || ''} placeholder="e.g. அளவு" onChange={(e) => handleChange('localColQty', e.target.value)} />
+          </div>
+          <div className="form-row">
+            <label>Column: Rate</label>
+            <input type="text" value={form.localColRate || ''} placeholder="e.g. விலை" onChange={(e) => handleChange('localColRate', e.target.value)} />
+          </div>
+          <div className="form-row">
+            <label>Column: Amount</label>
+            <input type="text" value={form.localColAmount || ''} placeholder="e.g. மொத்தம்" onChange={(e) => handleChange('localColAmount', e.target.value)} />
+          </div>
+        </div>
+
+        <hr style={{ margin: '20px 0', border: 0, borderTop: '1px solid #eee' }} />
         <h3 style={{ marginBottom: 4 }}>Web Publishing (Supabase)</h3>
         <p className="hint-text" style={{ marginBottom: 12 }}>
           Used by Products → Publish to Web. Paste your Supabase <strong>secret</strong> (service_role)

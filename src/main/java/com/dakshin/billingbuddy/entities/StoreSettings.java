@@ -60,4 +60,22 @@ public class StoreSettings {
     /** When true, the billing screen's keyboard shortcuts are active. */
     @Column(name = "keyboard_shortcuts_enabled")
     private Boolean keyboardShortcutsEnabled;
+
+    @Column(name = "local_company_name")
+    private String localCompanyName;
+
+    @Column(name = "local_address")
+    private String localAddress;
+
+    @Column(name = "local_col_item")
+    private String localColItem;
+
+    @Column(name = "local_col_qty")
+    private String localColQty;
+
+    @Column(name = "local_col_rate")
+    private String localColRate;
+
+    @Column(name = "local_col_amount")
+    private String localColAmount;
 }

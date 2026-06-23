@@ -37,6 +37,12 @@ public class SettingsController {
         existing.setSupabaseUrl(settings.getSupabaseUrl());
         existing.setSupabaseServiceKey(settings.getSupabaseServiceKey());
         existing.setKeyboardShortcutsEnabled(settings.getKeyboardShortcutsEnabled());
+        existing.setLocalCompanyName(settings.getLocalCompanyName());
+        existing.setLocalAddress(settings.getLocalAddress());
+        existing.setLocalColItem(settings.getLocalColItem());
+        existing.setLocalColQty(settings.getLocalColQty());
+        existing.setLocalColRate(settings.getLocalColRate());
+        existing.setLocalColAmount(settings.getLocalColAmount());
         // Don't allow setting nextInvoiceSeq from this endpoint
         return settingsRepo.save(existing);
     }

@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Navigate, Routes, Route } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
 import Layout from './components/Layout'
 import Login from './pages/Login'
@@ -26,8 +26,10 @@ function App() {
           </ProtectedRoute>
         }
       >
+        {/* Default landing: always go straight to New Bill for every role */}
+        <Route index element={<Navigate to="/billing" replace />} />
         <Route
-          index
+          path="dashboard"
           element={
             <ProtectedRoute roles={['ADMIN', 'MANAGER']}>
               <Dashboard />

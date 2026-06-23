@@ -8,6 +8,7 @@ import * as invoiceService from '../services/invoiceService'
 import * as settingsService from '../services/settingsService'
 import { calcLineItem, calcInvoiceTotals } from '../utils/gst'
 import { formatCurrency } from '../utils/format'
+import { useLanguage } from '../context/LanguageContext'
 
 const PAYMENT_MODES = ['CASH', 'CARD', 'UPI', 'CREDIT']
 
@@ -25,6 +26,7 @@ function billDateToIso(dateStr) {
 export default function Billing() {
   const { user } = useAuth()
   const { showToast } = useToast()
+  const { useLocalLang } = useLanguage()
   const navigate = useNavigate()
 
   const [customers, setCustomers] = useState([])
@@ -76,6 +78,7 @@ export default function Billing() {
         {
           productId: product.id,
           name: product.name,
+          localName: product.localName,
           mrp: product.mrp,
           rate: product.sellingRate,
           qty: 1,
@@ -220,7 +223,7 @@ export default function Billing() {
                     onClick={() => addToCart(p)}
                   >
                     <span>
-                      {p.name} <span className="hint-text">({p.skuCode})</span>
+                      {useLocalLang && p.localName ? p.localName : p.name} <span className="hint-text">({p.skuCode})</span>
                     </span>
                     <span>{formatCurrency(p.sellingRate)}</span>
                   </div>
@@ -259,7 +262,7 @@ export default function Billing() {
                     <tr key={item.productId} className={overStock ? 'row-warning' : ''}>
                       <td>{idx + 1}</td>
                       <td>
-                        {item.name}
+                        {useLocalLang && item.localName ? item.localName : item.name}
                         {overStock && <div className="hint-text" style={{ color: 'var(--warning)' }}>Only {item.currentStock} in stock</div>}
                       </td>
                       <td className="text-right">{formatCurrency(item.mrp)}</td>

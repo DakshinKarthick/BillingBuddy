@@ -227,6 +227,15 @@ project lives in **`frontend/src-tauri/`** (bundle identifier
     uses a configurable API base (`window.__API_BASE__`, set in `main.jsx` from
     `get_app_config` in prod) so the bundled webview reaches `:8080`.
   - Dev (`cfg!(debug_assertions)`) does NOT spawn the sidecar — run the backend yourself.
+  - **⚠️ Known bug (fixed):** Tauri's `resource_dir()` on Windows returns paths with the
+    `\\?\` extended-length path prefix. Java's `-jar` argument loader does **not**
+    understand this prefix and silently fails (the java process spawns but exits
+    immediately without binding port 8080). The fix in `lib.rs` strips this prefix before
+    constructing the JAR and java.exe paths. Backend stdout/stderr are now redirected to
+    `%APPDATA%\com.dakshin.billingbuddy\backend.log` for diagnostics.
+  - **Startup UX:** Spring Boot takes ~8 seconds to initialize. The Login page now polls
+    `GET /api/v1/auth/health` and shows a spinner while the backend starts up, then
+    auto-submits credentials once ready.
   - **Last mile (run locally; not yet done):** `jlink` a trimmed JRE into
     `src-tauri/runtime/` so users don't need Java (launcher prefers it, else falls back to
     `java` on PATH), then `npm run tauri build`. Postgres still installs/bundles separately.

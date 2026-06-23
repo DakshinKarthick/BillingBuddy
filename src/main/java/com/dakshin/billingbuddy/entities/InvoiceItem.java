@@ -32,6 +32,9 @@ public class InvoiceItem {
     // Snapshot fields — so a later product edit doesn't rewrite invoice history
     private String name;
 
+    @Column(name = "local_name")
+    private String localName;
+
     @Column(name = "sku_code")
     private String skuCode;
 

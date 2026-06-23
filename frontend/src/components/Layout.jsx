@@ -1,8 +1,9 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: '⌂', roles: ['ADMIN', 'MANAGER'] },
+  { to: '/dashboard', label: 'Dashboard', icon: '⌂', roles: ['ADMIN', 'MANAGER'] },
   { to: '/billing', label: 'New Bill', icon: '⦾', roles: ['ADMIN', 'MANAGER', 'CASHIER'] },
   { to: '/invoices', label: 'Invoices', icon: '☰', roles: ['ADMIN', 'MANAGER', 'CASHIER'] },
   { to: '/products', label: 'Products', icon: '▤', roles: ['ADMIN', 'MANAGER'] },
@@ -14,6 +15,7 @@ const NAV_ITEMS = [
 
 export default function Layout() {
   const { user, logout } = useAuth()
+  const { useLocalLang, toggleLanguage } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -36,7 +38,6 @@ export default function Layout() {
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === '/'}
               className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
             >
               <span className="sidebar-icon">{item.icon}</span>
@@ -49,7 +50,10 @@ export default function Layout() {
         <header className="topbar no-print">
           <span className="topbar-title">{currentLabel || 'BillingBuddy'}</span>
           <div className="topbar-user">
-            <span>{user.fullName}</span>
+            <button className="btn btn-sm btn-ghost" onClick={toggleLanguage} style={{ fontSize: 12 }}>
+              {useLocalLang ? '🌐 Local' : '🌐 EN'}
+            </button>
+            <span style={{ marginLeft: 8 }}>{user.fullName}</span>
             <span className="role-badge">{user.role}</span>
             <button className="btn btn-sm" onClick={handleLogout}>
               Logout
