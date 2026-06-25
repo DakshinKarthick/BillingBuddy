@@ -42,6 +42,7 @@ export default function Billing() {
   const [saving, setSaving] = useState(false)
   const [shortcutsEnabled, setShortcutsEnabled] = useState(true)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
+  const [printWithoutTax, setPrintWithoutTax] = useState(false)
   const searchRef = useRef(null)
 
   useEffect(() => {
@@ -82,7 +83,6 @@ export default function Billing() {
           mrp: product.mrp,
           rate: product.sellingRate,
           qty: 1,
-          discount: 0,
           gstRate: product.gstRate,
           currentStock: product.currentStock,
         },
@@ -120,7 +120,7 @@ export default function Billing() {
       clearBill()
       // window.open('_blank') is blocked in the Tauri webview, so navigate in-app to
       // the printable invoice; it auto-prints, then returns here for the next bill.
-      navigate(`/invoices/${invoice.id}?print=true`)
+      navigate(`/invoices/${invoice.id}?print=true&simple=${printWithoutTax}`)
     } catch (err) {
       showToast(err.message, 'error')
     } finally {
@@ -266,7 +266,16 @@ export default function Billing() {
                         {overStock && <div className="hint-text" style={{ color: 'var(--warning)' }}>Only {item.currentStock} in stock</div>}
                       </td>
                       <td className="text-right">{formatCurrency(item.mrp)}</td>
-                      <td className="text-right">{formatCurrency(item.rate)}</td>
+                      <td className="text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          className="cart-qty-input"
+                          value={item.rate}
+                          onChange={(e) => updateCartLine(item.productId, { rate: Math.max(0, Number(e.target.value)) })}
+                        />
+                      </td>
                       <td className="text-right">
                         <input
                           type="number"
@@ -276,15 +285,7 @@ export default function Billing() {
                           onChange={(e) => updateCartLine(item.productId, { qty: Math.max(1, Number(e.target.value)) })}
                         />
                       </td>
-                      <td className="text-right">
-                        <input
-                          type="number"
-                          min="0"
-                          className="cart-discount-input"
-                          value={item.discount}
-                          onChange={(e) => updateCartLine(item.productId, { discount: Math.max(0, Number(e.target.value)) })}
-                        />
-                      </td>
+                      <td className="text-right">{line.discountAmt > 0 ? formatCurrency(line.discountAmt) : '—'}</td>
                       <td className="text-right">{item.gstRate}%</td>
                       <td className="text-right">{formatCurrency(line.total)}</td>
                       <td>
@@ -331,10 +332,14 @@ export default function Billing() {
           </div>
 
           <div className="summary-actions">
-            <button className="btn btn-success" onClick={saveBill} disabled={saving}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+              <input type="checkbox" checked={printWithoutTax} onChange={(e) => setPrintWithoutTax(e.target.checked)} />
+              Print Without Tax Details (Simple Bill)
+            </label>
+            <button className="btn btn-success" onClick={saveBill} disabled={saving} style={{ width: '100%', marginBottom: '8px' }}>
               Save & Print Bill
             </button>
-            <button className="btn" onClick={clearBill}>
+            <button className="btn" onClick={clearBill} style={{ width: '100%' }}>
               New Bill
             </button>
           </div>

@@ -18,6 +18,6 @@ public record CreateInvoiceRequest(
     public record LineItemRequest(
             @NotNull Long productId,
             @NotNull @Min(1) Integer qty,
-            BigDecimal discount
+            BigDecimal rate
     ) {}
 }

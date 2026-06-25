@@ -3,10 +3,11 @@ import { round2 } from './format'
 export const GST_RATES = [0, 5, 12, 18, 28]
 
 // Intra-state GST is split evenly into CGST + SGST.
-export function calcLineItem({ rate, qty, discount = 0, gstRate = 0 }) {
-  const gross = round2(rate * qty)
-  const discountAmt = round2(Math.min(discount, gross))
-  const taxable = round2(gross - discountAmt)
+export function calcLineItem({ rate, qty, mrp = 0, gstRate = 0 }) {
+  const baseRate = mrp > rate ? mrp : rate
+  const gross = round2(baseRate * qty)
+  const taxable = round2(rate * qty)
+  const discountAmt = round2(gross - taxable)
   const gstAmount = round2((taxable * gstRate) / 100)
   const cgst = round2(gstAmount / 2)
   const sgst = round2(gstAmount - cgst)

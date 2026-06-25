@@ -78,13 +78,14 @@ public class InvoiceService {
             Product product = productRepo.findById(lineReq.productId())
                     .orElseThrow(() -> new NotFoundException("Product not found: " + lineReq.productId()));
 
-            BigDecimal discount = lineReq.discount() != null ? lineReq.discount() : BigDecimal.ZERO;
+            BigDecimal finalRate = lineReq.rate() != null ? lineReq.rate() : product.getSellingRate();
+            BigDecimal baseRate = (product.getMrp() != null && product.getMrp().compareTo(finalRate) > 0) ? product.getMrp() : finalRate;
 
             // Compute GST from server-side product data
             GstCalculator.LineResult lineResult = gstCalculator.calcLineItem(
-                    product.getSellingRate(),
+                    finalRate,
                     lineReq.qty(),
-                    discount,
+                    product.getMrp(),
                     product.getGstRate()
             );
             lineResults.add(lineResult);
@@ -101,9 +102,9 @@ public class InvoiceService {
                     .localName(product.getLocalName())
                     .skuCode(product.getSkuCode())
                     .mrp(product.getMrp())
-                    .rate(product.getSellingRate())
+                    .rate(baseRate)
                     .qty(lineReq.qty())
-                    .discount(discount)
+                    .discount(lineResult.discountAmt())
                     .gstRate(product.getGstRate())
                     .build();
             items.add(item);

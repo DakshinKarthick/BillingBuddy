@@ -61,6 +61,7 @@ export default function InvoiceView() {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const isAutoPrint = searchParams.get('print') === 'true'
+  const isSimplePrint = searchParams.get('simple') === 'true'
   const { useLocalLang } = useLanguage()
 
   const [invoice, setInvoice] = useState(null)
@@ -93,7 +94,6 @@ export default function InvoiceView() {
 
   useEffect(() => {
     if (isAutoPrint && invoice && settings && !loading) {
-      if (settings.autoPrint === false) return
       const onAfterPrint = () => navigate('/billing')
       window.addEventListener('afterprint', onAfterPrint)
       const timer = setTimeout(() => window.print(), 300)
@@ -137,30 +137,37 @@ export default function InvoiceView() {
             <p className="hint-text">GSTIN: {settings?.gstNumber}</p>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <h3>TAX INVOICE</h3>
-            <p className="hint-text">#{invoice.invoiceNumber}</p>
-            <p className="hint-text">{formatDateTime(invoice.date)}</p>
+            {!isSimplePrint && (
+              <>
+                <h3>TAX INVOICE</h3>
+                <p className="hint-text">#{invoice.invoiceNumber}</p>
+                <p className="hint-text">{formatDateTime(invoice.date)}</p>
+              </>
+            )}
+            {isSimplePrint && <h3>BILL</h3>}
           </div>
         </div>
 
         {/* ── Bill-to / payment meta ── */}
-        <div className="invoice-meta">
-          <div>
-            <strong>Billed To</strong>
-            <p>{customer?.name || 'Walk-in Customer'}</p>
-            {customer?.phone && <p className="hint-text">{customer.phone}</p>}
-            {customer?.address && <p className="hint-text">{customer.address}</p>}
-            {customer?.gstNumber && <p className="hint-text">GSTIN: {customer.gstNumber}</p>}
+        {!isSimplePrint && (
+          <div className="invoice-meta">
+            <div>
+              <strong>Billed To</strong>
+              <p>{customer?.name || 'Walk-in Customer'}</p>
+              {customer?.phone && <p className="hint-text">{customer.phone}</p>}
+              {customer?.address && <p className="hint-text">{customer.address}</p>}
+              {customer?.gstNumber && <p className="hint-text">GSTIN: {customer.gstNumber}</p>}
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <strong>Payment Mode</strong>
+              <p>{invoice.paymentMode}</p>
+              <p className="hint-text">Billed by: {invoice.createdByName}</p>
+              <p className="hint-text" style={{ marginTop: 4 }}>
+                Place of Supply: {settings?.placeOfSupply || 'Tamil Nadu (33)'}
+              </p>
+            </div>
           </div>
-          <div style={{ textAlign: 'right' }}>
-            <strong>Payment Mode</strong>
-            <p>{invoice.paymentMode}</p>
-            <p className="hint-text">Billed by: {invoice.createdByName}</p>
-            <p className="hint-text" style={{ marginTop: 4 }}>
-              Place of Supply: {settings?.placeOfSupply || 'Tamil Nadu (33)'}
-            </p>
-          </div>
-        </div>
+        )}
 
         {/* ── Line items — now with HSN and UOM (Rule 46) ── */}
         <table>
@@ -168,12 +175,12 @@ export default function InvoiceView() {
             <tr>
               <th>#</th>
               <th>{useLocalLang && settings?.localColItem ? settings.localColItem : 'Item'}</th>
-              <th>HSN</th>
-              <th className="text-right">UOM</th>
+              {!isSimplePrint && <th>HSN</th>}
+              {!isSimplePrint && <th className="text-right">UOM</th>}
               <th className="text-right">{useLocalLang && settings?.localColRate ? settings.localColRate : 'Rate'}</th>
               <th className="text-right">{useLocalLang && settings?.localColQty ? settings.localColQty : 'Qty'}</th>
-              <th className="text-right">Disc</th>
-              <th className="text-right">GST%</th>
+              {!isSimplePrint && <th className="text-right">Disc</th>}
+              {!isSimplePrint && <th className="text-right">GST%</th>}
               <th className="text-right">{useLocalLang && settings?.localColAmount ? settings.localColAmount : 'Amount'}</th>
             </tr>
           </thead>
@@ -184,12 +191,12 @@ export default function InvoiceView() {
                 <tr key={idx}>
                   <td>{idx + 1}</td>
                   <td>{useLocalLang && item.localName ? item.localName : item.name}</td>
-                  <td>{item.hsnCode || '—'}</td>
-                  <td className="text-right">{item.unitMeasure || 'PCS'}</td>
+                  {!isSimplePrint && <td>{item.hsnCode || '—'}</td>}
+                  {!isSimplePrint && <td className="text-right">{item.unitMeasure || 'PCS'}</td>}
                   <td className="text-right">{formatCurrency(item.rate)}</td>
                   <td className="text-right">{item.qty}</td>
-                  <td className="text-right">{item.discount ? formatCurrency(item.discount) : '—'}</td>
-                  <td className="text-right">{item.gstRate}%</td>
+                  {!isSimplePrint && <td className="text-right">{item.discount ? formatCurrency(item.discount) : '—'}</td>}
+                  {!isSimplePrint && <td className="text-right">{item.gstRate}%</td>}
                   <td className="text-right">{formatCurrency(line.total)}</td>
                 </tr>
               )
@@ -199,7 +206,7 @@ export default function InvoiceView() {
 
         {/* ── Totals + GST rate-wise summary (Rule 46) ── */}
         <div style={{ display: 'flex', gap: 24, justifyContent: 'space-between', marginTop: 12, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          {gstSummary.length > 0 && (
+          {!isSimplePrint && gstSummary.length > 0 && (
             <div style={{ flex: 1, minWidth: 260 }}>
               <table style={{ fontSize: 12 }}>
                 <thead>
@@ -227,38 +234,43 @@ export default function InvoiceView() {
               </table>
             </div>
           )}
+          {isSimplePrint && <div style={{ flex: 1 }}></div>}
 
           <div className="invoice-totals">
-            <div className="summary-row">
-              <span>Sub Total</span>
-              <span>{formatCurrency(invoice.subTotal)}</span>
-            </div>
-            {invoice.discountTotal > 0 && (
-              <div className="summary-row">
-                <span>Discount</span>
-                <span>- {formatCurrency(invoice.discountTotal)}</span>
-              </div>
-            )}
-            <div className="summary-row">
-              <span>Taxable Value</span>
-              <span>{formatCurrency(invoice.taxableTotal)}</span>
-            </div>
-            <div className="summary-row">
-              <span>CGST</span>
-              <span>{formatCurrency(invoice.cgstTotal)}</span>
-            </div>
-            <div className="summary-row">
-              <span>SGST</span>
-              <span>{formatCurrency(invoice.sgstTotal)}</span>
-            </div>
-            {invoice.roundOff !== 0 && (
-              <div className="summary-row">
-                <span>Round Off</span>
-                <span>{invoice.roundOff > 0 ? '+' : ''}{formatCurrency(invoice.roundOff)}</span>
-              </div>
+            {!isSimplePrint && (
+              <>
+                <div className="summary-row">
+                  <span>Sub Total</span>
+                  <span>{formatCurrency(invoice.subTotal)}</span>
+                </div>
+                {invoice.discountTotal > 0 && (
+                  <div className="summary-row">
+                    <span>Discount</span>
+                    <span>- {formatCurrency(invoice.discountTotal)}</span>
+                  </div>
+                )}
+                <div className="summary-row">
+                  <span>Taxable Value</span>
+                  <span>{formatCurrency(invoice.taxableTotal)}</span>
+                </div>
+                <div className="summary-row">
+                  <span>CGST</span>
+                  <span>{formatCurrency(invoice.cgstTotal)}</span>
+                </div>
+                <div className="summary-row">
+                  <span>SGST</span>
+                  <span>{formatCurrency(invoice.sgstTotal)}</span>
+                </div>
+                {invoice.roundOff !== 0 && (
+                  <div className="summary-row">
+                    <span>Round Off</span>
+                    <span>{invoice.roundOff > 0 ? '+' : ''}{formatCurrency(invoice.roundOff)}</span>
+                  </div>
+                )}
+              </>
             )}
             <div className="summary-row grand">
-              <span>Grand Total</span>
+              <span>{isSimplePrint ? 'Total' : 'Grand Total'}</span>
               <span>{formatCurrency(invoice.grandTotal)}</span>
             </div>
           </div>
@@ -267,7 +279,7 @@ export default function InvoiceView() {
         {/* ── Amount in words + mandatory declarations ── */}
         <div style={{ marginTop: 14, fontSize: 13, borderTop: '1px solid #eee', paddingTop: 10 }}>
           <p><strong>Amount in Words:</strong> {toIndianWords(invoice.grandTotal)}</p>
-          <p className="hint-text" style={{ marginTop: 6 }}>Reverse Charge Applicable: No</p>
+          {!isSimplePrint && <p className="hint-text" style={{ marginTop: 6 }}>Reverse Charge Applicable: No</p>}
           <p className="hint-text">This is a computer generated invoice.</p>
         </div>
 

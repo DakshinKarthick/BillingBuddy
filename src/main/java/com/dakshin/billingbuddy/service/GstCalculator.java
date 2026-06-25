@@ -49,10 +49,11 @@ public class GstCalculator {
      *          taxable = gross - discountAmt, gstAmount = taxable * gstRate / 100,
      *          split evenly into cgst/sgst.
      */
-    public LineResult calcLineItem(BigDecimal rate, int qty, BigDecimal discount, BigDecimal gstRate) {
-        BigDecimal gross = rate.multiply(BigDecimal.valueOf(qty)).setScale(SCALE, RM);
-        BigDecimal discountAmt = discount.min(gross).setScale(SCALE, RM);
-        BigDecimal taxable = gross.subtract(discountAmt).setScale(SCALE, RM);
+    public LineResult calcLineItem(BigDecimal rate, int qty, BigDecimal mrp, BigDecimal gstRate) {
+        BigDecimal baseRate = (mrp != null && mrp.compareTo(rate) > 0) ? mrp : rate;
+        BigDecimal gross = baseRate.multiply(BigDecimal.valueOf(qty)).setScale(SCALE, RM);
+        BigDecimal taxable = rate.multiply(BigDecimal.valueOf(qty)).setScale(SCALE, RM);
+        BigDecimal discountAmt = gross.subtract(taxable).setScale(SCALE, RM);
         BigDecimal gstAmount = taxable.multiply(gstRate)
                 .divide(BigDecimal.valueOf(100), SCALE, RM);
         BigDecimal cgst = gstAmount.divide(BigDecimal.valueOf(2), SCALE, RM);
