@@ -21,7 +21,7 @@ echo.
 echo Step 2: Running the build process inside Ubuntu container...
 REM Remove any old temp container just in case
 docker rm -f billingbuddy-build-temp 2>nul
-docker run --name billingbuddy-build-temp billingbuddy-ubuntu-builder
+docker run --privileged --env APPIMAGE_EXTRACT_AND_RUN=1 --name billingbuddy-build-temp billingbuddy-ubuntu-builder
 if %errorlevel% neq 0 (
     echo [ERROR] The Tauri build process failed inside the container!
     pause

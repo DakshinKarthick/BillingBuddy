@@ -56,6 +56,14 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/auth/health").permitAll()
+                
+                // Allow frontend static files and React routes
+                .requestMatchers(HttpMethod.GET,
+                        "/", "/index.html", "/favicon.ico", "/assets/**", "/manifest.json",
+                        "/login", "/dashboard", "/billing", "/products", "/customers",
+                        "/invoices", "/invoices/**", "/reports", "/settings", "/users"
+                ).permitAll()
+
                 .requestMatchers("/api/v1/users/**", "/api/v1/settings/**", "/api/v1/catalog/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/products/**", "/api/v1/customers/**").hasAnyRole("ADMIN", "MANAGER")
                 .requestMatchers(HttpMethod.PUT, "/api/v1/products/**", "/api/v1/customers/**").hasAnyRole("ADMIN", "MANAGER")

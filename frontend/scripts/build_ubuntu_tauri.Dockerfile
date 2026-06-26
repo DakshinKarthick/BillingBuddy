@@ -16,6 +16,9 @@ RUN apt-get update && apt-get install -y \
     pkg-config \
     clang \
     llvm \
+    fuse \
+    libfuse2t64 \
+    file \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Node.js (v20 LTS)
