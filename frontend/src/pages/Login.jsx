@@ -2,14 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useLocation, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { apiFetch } from '../services/api'
+import { isTauri, isTauriProd } from '../utils/tauri-detect'
 
 // All roles land on New Bill; ADMIN/MANAGER can navigate to Dashboard from sidebar.
 const defaultRouteFor = (_role) => '/billing'
-
-/** Returns true if we're running as a bundled Tauri desktop app */
-const isTauriProd = typeof window !== 'undefined'
-  && '__TAURI_INTERNALS__' in window
-  && import.meta.env.PROD
 
 /** Poll the backend health endpoint until it responds, then callback. */
 function useBackendReady(onReady) {
@@ -132,9 +128,11 @@ export default function Login() {
           </form>
         )}
 
-        <div style={{ marginTop: 12, textAlign: 'center' }}>
-          <Link to="/setup" style={{ fontSize: 13 }}>⚙ Database setup</Link>
-        </div>
+        {isTauri && (
+          <div style={{ marginTop: 12, textAlign: 'center' }}>
+            <Link to="/setup" style={{ fontSize: 13 }}>⚙ Database setup</Link>
+          </div>
+        )}
       </div>
     </div>
   )

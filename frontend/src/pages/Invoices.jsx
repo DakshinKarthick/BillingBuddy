@@ -73,9 +73,15 @@ export default function Invoices() {
                 </td>
                 <td>{inv.createdByName}</td>
                 <td className="text-right">{formatCurrency(inv.grandTotal)}</td>
-                <td>
-                  <Link to={`/invoices/${inv.id}`} className="btn btn-sm">
+                <td style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end' }}>
+                  <Link to={`/invoices/${inv.id}`} className="btn btn-sm btn-ghost">
                     View
+                  </Link>
+                  <Link to={`/invoices/${inv.id}?print=true&simple=true`} className="btn btn-sm">
+                    Print Simple
+                  </Link>
+                  <Link to={`/invoices/${inv.id}?print=true`} className="btn btn-sm btn-primary">
+                    Print Tax
                   </Link>
                 </td>
               </tr>

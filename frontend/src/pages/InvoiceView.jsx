@@ -127,7 +127,14 @@ export default function InvoiceView() {
         </button>
       </div>
 
-      <div className="invoice-sheet">
+      <div className={`invoice-sheet ${isSimplePrint ? 'simple-print' : ''}`}>
+        {/* ── Top Header (e.g., Deity Invocation) ── */}
+        {((useLocalLang && settings?.localInvoiceTopHeader) || (!useLocalLang && settings?.invoiceTopHeader) || settings?.invoiceTopHeader) && (
+          <div style={{ textAlign: 'center', fontWeight: 'bold', marginBottom: '10px', fontSize: '13px' }}>
+            {useLocalLang && settings?.localInvoiceTopHeader ? settings.localInvoiceTopHeader : settings?.invoiceTopHeader}
+          </div>
+        )}
+
         {/* ── Supplier header ── */}
         <div className="invoice-sheet-header">
           <div>
@@ -173,14 +180,14 @@ export default function InvoiceView() {
         <table>
           <thead>
             <tr>
-              <th>#</th>
+              <th className="hide-on-print">#</th>
               <th>{useLocalLang && settings?.localColItem ? settings.localColItem : 'Item'}</th>
-              {!isSimplePrint && <th>HSN</th>}
-              {!isSimplePrint && <th className="text-right">UOM</th>}
+              {!isSimplePrint && <th className="hide-on-print">HSN</th>}
+              {!isSimplePrint && <th className="text-right hide-on-print">UOM</th>}
               <th className="text-right">{useLocalLang && settings?.localColRate ? settings.localColRate : 'Rate'}</th>
               <th className="text-right">{useLocalLang && settings?.localColQty ? settings.localColQty : 'Qty'}</th>
-              {!isSimplePrint && <th className="text-right">Disc</th>}
-              {!isSimplePrint && <th className="text-right">GST%</th>}
+              {!isSimplePrint && <th className="text-right hide-on-print">Disc</th>}
+              {!isSimplePrint && <th className="text-right hide-on-print">GST%</th>}
               <th className="text-right">{useLocalLang && settings?.localColAmount ? settings.localColAmount : 'Amount'}</th>
             </tr>
           </thead>
@@ -189,14 +196,24 @@ export default function InvoiceView() {
               const line = calcLineItem(item)
               return (
                 <tr key={idx}>
-                  <td>{idx + 1}</td>
-                  <td>{useLocalLang && item.localName ? item.localName : item.name}</td>
-                  {!isSimplePrint && <td>{item.hsnCode || '—'}</td>}
-                  {!isSimplePrint && <td className="text-right">{item.unitMeasure || 'PCS'}</td>}
+                  <td className="hide-on-print">{idx + 1}</td>
+                  <td>
+                    <div>{useLocalLang && item.localName ? item.localName : item.name}</div>
+                    {!isSimplePrint && (
+                       <div className="show-on-print-only" style={{ fontSize: '9px', color: '#000', marginTop: '2px', display: 'none' }}>
+                         HSN: {item.hsnCode || '—'} | GST: {item.gstRate}% {item.discount ? `| Disc: ${formatCurrency(item.discount)}` : ''}
+                       </div>
+                    )}
+                  </td>
+                  {!isSimplePrint && <td className="hide-on-print">{item.hsnCode || '—'}</td>}
+                  {!isSimplePrint && <td className="text-right hide-on-print">{item.unitMeasure || 'PCS'}</td>}
                   <td className="text-right">{formatCurrency(item.rate)}</td>
-                  <td className="text-right">{item.qty}</td>
-                  {!isSimplePrint && <td className="text-right">{item.discount ? formatCurrency(item.discount) : '—'}</td>}
-                  {!isSimplePrint && <td className="text-right">{item.gstRate}%</td>}
+                  <td className="text-right">
+                    {item.qty}
+                    <span className="show-on-print-only" style={{ fontSize: '9px', marginLeft: '2px', display: 'none' }}>{item.unitMeasure || 'PCS'}</span>
+                  </td>
+                  {!isSimplePrint && <td className="text-right hide-on-print">{item.discount ? formatCurrency(item.discount) : '—'}</td>}
+                  {!isSimplePrint && <td className="text-right hide-on-print">{item.gstRate}%</td>}
                   <td className="text-right">{formatCurrency(line.total)}</td>
                 </tr>
               )
@@ -280,12 +297,11 @@ export default function InvoiceView() {
         <div style={{ marginTop: 14, fontSize: 13, borderTop: '1px solid #eee', paddingTop: 10 }}>
           <p><strong>Amount in Words:</strong> {toIndianWords(invoice.grandTotal)}</p>
           {!isSimplePrint && <p className="hint-text" style={{ marginTop: 6 }}>Reverse Charge Applicable: No</p>}
-          <p className="hint-text">This is a computer generated invoice.</p>
         </div>
 
         {/* ── Footer ── */}
         <p className="hint-text" style={{ marginTop: 16, textAlign: 'center', whiteSpace: 'pre-line', borderTop: '1px dashed #ccc', paddingTop: 10 }}>
-          {settings?.invoiceFooter || 'Thank you for shopping with us!'}
+          {useLocalLang && settings?.localInvoiceFooter ? settings.localInvoiceFooter : (settings?.invoiceFooter || 'Thank you for shopping with us!')}
         </p>
       </div>
     </div>

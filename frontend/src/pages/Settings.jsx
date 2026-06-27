@@ -46,6 +46,10 @@ export default function Settings() {
           <input type="text" value={form.companyName} onChange={(e) => handleChange('companyName', e.target.value)} />
         </div>
         <div className="form-row">
+          <label>Invoice Top Header (Optional, e.g. Deity Invocation)</label>
+          <input type="text" value={form.invoiceTopHeader || ''} onChange={(e) => handleChange('invoiceTopHeader', e.target.value)} />
+        </div>
+        <div className="form-row">
           <label>Address</label>
           <textarea rows={2} value={form.address} onChange={(e) => handleChange('address', e.target.value)} />
         </div>
@@ -114,6 +118,10 @@ export default function Settings() {
           <input type="text" value={form.localCompanyName || ''} onChange={(e) => handleChange('localCompanyName', e.target.value)} />
         </div>
         <div className="form-row">
+          <label>Local Invoice Top Header (Optional)</label>
+          <input type="text" value={form.localInvoiceTopHeader || ''} onChange={(e) => handleChange('localInvoiceTopHeader', e.target.value)} />
+        </div>
+        <div className="form-row">
           <label>Local Address</label>
           <textarea rows={2} value={form.localAddress || ''} onChange={(e) => handleChange('localAddress', e.target.value)} />
         </div>
@@ -134,6 +142,10 @@ export default function Settings() {
             <label>Column: Amount</label>
             <input type="text" value={form.localColAmount || ''} placeholder="e.g. மொத்தம்" onChange={(e) => handleChange('localColAmount', e.target.value)} />
           </div>
+        </div>
+        <div className="form-row">
+          <label>Local Invoice Footer (e.g. ★ செவ்வாய் கடைவிடுமுறை ★)</label>
+          <textarea rows={2} value={form.localInvoiceFooter || ''} onChange={(e) => handleChange('localInvoiceFooter', e.target.value)} />
         </div>
 
         <hr style={{ margin: '20px 0', border: 0, borderTop: '1px solid #eee' }} />

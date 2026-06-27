@@ -54,6 +54,7 @@ fn spawn_backend(app: &tauri::AppHandle) -> Result<Child, String> {
     cmd.env("SPRING_DATASOURCE_USERNAME", &cfg.db_user);
     cmd.env("SPRING_DATASOURCE_PASSWORD", &cfg.db_password);
     cmd.env("SERVER_PORT", "8080");
+    cmd.env("SERVER_ADDRESS", "0.0.0.0");
     
     cmd.stdout(Stdio::from(log_file.try_clone().map_err(|e| e.to_string())?));
     cmd.stderr(Stdio::from(log_file));

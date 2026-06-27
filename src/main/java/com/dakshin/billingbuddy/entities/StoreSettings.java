@@ -78,4 +78,13 @@ public class StoreSettings {
 
     @Column(name = "local_col_amount")
     private String localColAmount;
+
+    @Column(name = "invoice_top_header")
+    private String invoiceTopHeader;
+
+    @Column(name = "local_invoice_top_header")
+    private String localInvoiceTopHeader;
+
+    @Column(name = "local_invoice_footer", length = 500)
+    private String localInvoiceFooter;
 }

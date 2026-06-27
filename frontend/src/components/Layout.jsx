@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLanguage } from '../context/LanguageContext'
 
@@ -18,6 +19,7 @@ export default function Layout() {
   const { useLocalLang, toggleLanguage } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
 
   const handleLogout = () => {
     logout()
@@ -28,23 +30,34 @@ export default function Layout() {
   const currentLabel = visibleItems.find((item) => item.to === location.pathname)?.label
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar no-print">
+    <div className={`app-shell ${isSidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <aside className={`sidebar no-print ${isSidebarCollapsed ? 'collapsed' : ''}`}>
         <div className="sidebar-brand">
-          Billing<span>Buddy</span>
+          {!isSidebarCollapsed ? (
+            <>Billing<span>Buddy</span></>
+          ) : (
+            <span style={{ color: '#6fa0ff' }}>B</span>
+          )}
         </div>
         <nav className="sidebar-nav">
           {visibleItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
+              title={item.label}
               className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
             >
               <span className="sidebar-icon">{item.icon}</span>
-              {item.label}
+              {!isSidebarCollapsed && item.label}
             </NavLink>
           ))}
         </nav>
+        <button 
+          className="sidebar-toggle-btn" 
+          onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        >
+          {isSidebarCollapsed ? '»' : '«'}
+        </button>
       </aside>
       <div className="main-area">
         <header className="topbar no-print">

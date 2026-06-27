@@ -42,7 +42,7 @@ export default function Billing() {
   const [saving, setSaving] = useState(false)
   const [shortcutsEnabled, setShortcutsEnabled] = useState(true)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
-  const [printWithoutTax, setPrintWithoutTax] = useState(false)
+  const [printWithoutTax, setPrintWithoutTax] = useState(true)
   const searchRef = useRef(null)
 
   useEffect(() => {
@@ -61,7 +61,7 @@ export default function Billing() {
     }
     let cancelled = false
     productService.search(query).then((results) => {
-      if (!cancelled) setSuggestions(results.slice(0, 8))
+      if (!cancelled) setSuggestions(results)
     })
     return () => {
       cancelled = true
@@ -89,7 +89,15 @@ export default function Billing() {
       ]
     })
     setQuery('')
-    searchRef.current?.focus()
+    
+    // Automatically focus the rate input of the added product
+    setTimeout(() => {
+      const rateInput = document.getElementById(`rate-input-${product.id}`)
+      if (rateInput) {
+        rateInput.focus()
+        rateInput.select()
+      }
+    }, 50)
   }
 
   const updateCartLine = (productId, patch) => {
@@ -134,10 +142,18 @@ export default function Billing() {
     if (!shortcutsEnabled || !suggestions.length) return
     if (e.key === 'ArrowDown') {
       e.preventDefault()
-      setHighlightedIndex((i) => Math.min(i + 1, suggestions.length - 1))
+      setHighlightedIndex((i) => {
+        const next = Math.min(i + 1, suggestions.length - 1);
+        document.getElementById(`suggestion-${next}`)?.scrollIntoView({ block: 'nearest' });
+        return next;
+      })
     } else if (e.key === 'ArrowUp') {
       e.preventDefault()
-      setHighlightedIndex((i) => Math.max(i - 1, 0))
+      setHighlightedIndex((i) => {
+        const next = Math.max(i - 1, 0);
+        document.getElementById(`suggestion-${next}`)?.scrollIntoView({ block: 'nearest' });
+        return next;
+      })
     } else if (e.key === 'Enter') {
       e.preventDefault()
       const p = suggestions[highlightedIndex] || suggestions[0]
@@ -156,7 +172,7 @@ export default function Billing() {
       } else if (e.ctrlKey && e.key.toLowerCase() === 'n') {
         e.preventDefault()
         clearBill()
-      } else if (e.key === 'F2') {
+      } else if (e.key === 'F2' || e.key === 'Alt') {
         e.preventDefault()
         searchRef.current?.focus()
       } else if (e.key === 'F9') {
@@ -216,6 +232,7 @@ export default function Billing() {
               <div className="search-suggestions">
                 {suggestions.map((p, idx) => (
                   <div
+                    id={`suggestion-${idx}`}
                     key={p.id}
                     className="search-suggestion-item"
                     style={idx === highlightedIndex ? { background: '#e8f0fe' } : undefined}
@@ -268,6 +285,7 @@ export default function Billing() {
                       <td className="text-right">{formatCurrency(item.mrp)}</td>
                       <td className="text-right">
                         <input
+                          id={`rate-input-${item.productId}`}
                           type="number"
                           min="0"
                           step="0.01"
@@ -345,6 +363,7 @@ export default function Billing() {
           </div>
 
           <div className="kbd-hint">
+            <kbd>Alt</kbd> or <kbd>F2</kbd> Focus search&nbsp;&nbsp;
             <kbd>Ctrl</kbd>+<kbd>S</kbd> Save bill&nbsp;&nbsp;
             <kbd>Ctrl</kbd>+<kbd>N</kbd> Clear bill
           </div>
