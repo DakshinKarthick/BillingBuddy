@@ -19,7 +19,9 @@ export default function Layout() {
   const { useLocalLang, toggleLanguage } = useLanguage()
   const navigate = useNavigate()
   const location = useLocation()
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(
+    () => localStorage.getItem('sidebarCollapsed') === 'true'
+  )
 
   const handleLogout = () => {
     logout()
@@ -52,9 +54,13 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
-        <button 
-          className="sidebar-toggle-btn" 
-          onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+        <button
+          className="sidebar-toggle-btn"
+          onClick={() => {
+            const next = !isSidebarCollapsed
+            setIsSidebarCollapsed(next)
+            localStorage.setItem('sidebarCollapsed', next)
+          }}
         >
           {isSidebarCollapsed ? '»' : '«'}
         </button>

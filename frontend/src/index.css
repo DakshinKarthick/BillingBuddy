@@ -479,47 +479,63 @@ input:focus, select:focus, textarea:focus {
 
 /* ---------- Table ---------- */
 .table-wrap {
-  background: var(--surface);
-  border: 1px solid var(--border);
+  background: #ffffff;
   border-radius: var(--radius);
   overflow: auto;
-  box-shadow: var(--shadow);
+  box-shadow: none;
+  border: none;
 }
 
 table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0 3px;
   font-size: 13px;
 }
 
 thead th {
   text-align: left;
-  background: var(--surface-2);
+  background: transparent;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.3px;
-  padding: 11px 12px;
-  border-bottom: 1px solid var(--border);
+  letter-spacing: 0.4px;
+  font-weight: 700;
+  padding: 6px 12px 8px;
+  border-bottom: none;
   white-space: nowrap;
 }
 
 tbody td {
   padding: 10px 12px;
+  background: #ffffff;
+  border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
 }
 
+tbody td:first-child {
+  border-left: 1px solid var(--border);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+tbody td:last-child {
+  border-right: 1px solid var(--border);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
 tbody tr:last-child td {
-  border-bottom: none;
+  border-bottom: 1px solid var(--border);
 }
 
 tbody tr {
-  transition: background 0.1s ease;
+  transition: background 0.12s ease;
 }
 
-tbody tr:hover {
-  background: var(--primary-soft);
+tbody tr:hover td {
+  background: #e8f3ff;
+  border-color: #c8dff8;
+  cursor: default;
 }
 
 .row-warning td {
