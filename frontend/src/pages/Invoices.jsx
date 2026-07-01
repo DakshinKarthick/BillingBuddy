@@ -3,11 +3,26 @@ import { Link } from 'react-router-dom'
 import * as invoiceService from '../services/invoiceService'
 import * as customerService from '../services/customerService'
 import { formatCurrency, formatDateTime } from '../utils/format'
+import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 
 export default function Invoices() {
+  const { hasRole } = useAuth()
+  const { showToast } = useToast()
   const [query, setQuery] = useState('')
   const [invoices, setInvoices] = useState([])
   const [customersById, setCustomersById] = useState({})
+
+  const handleDelete = async (inv) => {
+    if (!window.confirm(`Delete estimated bill ${inv.invoiceNumber}? This cannot be undone.`)) return
+    try {
+      await invoiceService.remove(inv.id)
+      setInvoices((prev) => prev.filter((i) => i.id !== inv.id))
+      showToast('Estimated bill deleted', 'success')
+    } catch (err) {
+      showToast(err.message, 'error')
+    }
+  }
 
   useEffect(() => {
     invoiceService.getAll().then(setInvoices).catch(console.error)
@@ -64,7 +79,10 @@ export default function Invoices() {
             )}
             {filteredInvoices.map((inv) => (
               <tr key={inv.id}>
-                <td>{inv.invoiceNumber}</td>
+                <td>
+                  {inv.invoiceNumber}
+                  {inv.estimated && <span className="badge badge-muted" style={{ marginLeft: 6 }}>EST</span>}
+                </td>
                 <td>{formatDateTime(inv.date)}</td>
                 <td>{customersById[inv.customerId] || 'Walk-in Customer'}</td>
                 <td>{inv.items.length}</td>
@@ -83,6 +101,11 @@ export default function Invoices() {
                   <Link to={`/invoices/${inv.id}?print=true`} className="btn btn-sm btn-primary">
                     Print Tax
                   </Link>
+                  {inv.estimated && hasRole('ADMIN', 'MANAGER') && (
+                    <button className="btn btn-sm btn-danger" onClick={() => handleDelete(inv)}>
+                      Delete
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

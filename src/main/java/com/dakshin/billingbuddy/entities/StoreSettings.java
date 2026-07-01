@@ -34,6 +34,17 @@ public class StoreSettings {
     @Column(name = "next_invoice_seq")
     private Integer nextInvoiceSeq;
 
+    /** Separate numbering for estimated bills, kept apart from the tax-invoice sequence. */
+    @Column(name = "estimate_prefix")
+    private String estimatePrefix;
+
+    @Column(name = "next_estimate_seq")
+    private Integer nextEstimateSeq;
+
+    /** One-time guard: true once existing pre-tax selling rates were converted to GST-inclusive. */
+    @Column(name = "prices_migrated_to_inclusive")
+    private Boolean pricesMigratedToInclusive;
+
     @Column(name = "default_gst_rate")
     private Integer defaultGstRate;
 

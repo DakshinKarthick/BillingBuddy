@@ -69,6 +69,10 @@ public class Invoice {
     @Column(name = "grand_total", precision = 12, scale = 2)
     private BigDecimal grandTotal;
 
+    /** True for non-tax "Estimated Bill" slips (the everyday default). Deletable by ADMIN/MANAGER. */
+    @Column(name = "estimated")
+    private Boolean estimated;
+
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonManagedReference
     @Builder.Default

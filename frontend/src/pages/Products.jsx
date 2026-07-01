@@ -17,6 +17,7 @@ const EMPTY_FORM = {
   gstRate: 18,
   purchaseRate: '',
   sellingRate: '',
+  wholesaleRate: '',
   mrp: '',
   reorderLevel: 5,
   currentStock: 0,
@@ -73,6 +74,7 @@ export default function Products() {
       gstRate: Number(form.gstRate),
       purchaseRate: Number(form.purchaseRate) || 0,
       sellingRate: Number(form.sellingRate) || 0,
+      wholesaleRate: Number(form.wholesaleRate) || 0,
       mrp: Number(form.mrp) || 0,
       reorderLevel: Number(form.reorderLevel) || 0,
       currentStock: Number(form.currentStock) || 0,
@@ -150,6 +152,7 @@ export default function Products() {
               <th>Brand</th>
               <th className="text-right">GST%</th>
               <th className="text-right">Rate</th>
+              <th className="text-right">Wholesale</th>
               <th className="text-right">MRP</th>
               <th className="text-right">Stock</th>
               <th></th>
@@ -163,6 +166,7 @@ export default function Products() {
                 <td>{p.brand}</td>
                 <td className="text-right">{p.gstRate}%</td>
                 <td className="text-right">{formatCurrency(p.sellingRate)}</td>
+                <td className="text-right">{p.wholesaleRate ? formatCurrency(p.wholesaleRate) : '—'}</td>
                 <td className="text-right">{formatCurrency(p.mrp)}</td>
                 <td className="text-right">{p.currentStock}</td>
                 <td style={{ display: 'flex', gap: 6 }}>
@@ -239,11 +243,15 @@ export default function Products() {
               <input type="number" value={form.purchaseRate} onChange={(e) => handleChange('purchaseRate', e.target.value)} />
             </div>
             <div className="form-row">
-              <label>Selling Rate</label>
+              <label>Selling Rate (incl. GST)</label>
               <input type="number" value={form.sellingRate} onChange={(e) => handleChange('sellingRate', e.target.value)} />
             </div>
             <div className="form-row">
-              <label>MRP</label>
+              <label>Wholesale Rate (incl. GST)</label>
+              <input type="number" value={form.wholesaleRate} onChange={(e) => handleChange('wholesaleRate', e.target.value)} />
+            </div>
+            <div className="form-row">
+              <label>MRP (incl. GST)</label>
               <input type="number" value={form.mrp} onChange={(e) => handleChange('mrp', e.target.value)} />
             </div>
             <div className="form-row">

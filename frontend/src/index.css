@@ -710,7 +710,7 @@ tbody tr:hover td {
 /* ---------- Billing screen ---------- */
 .billing-grid {
   display: grid;
-  grid-template-columns: 1fr 320px;
+  grid-template-columns: 1fr;
   gap: 16px;
   align-items: start;
 }
@@ -769,53 +769,31 @@ input[type=number] {
   -moz-appearance: textfield;
 }
 
-.cart-qty-input {
-  width: 75px;
-  padding: 4px 6px;
-  background: transparent;
-  border: 1px solid transparent;
-  text-align: right;
-  font-family: inherit;
-  font-size: inherit;
-  color: inherit;
-  border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
-}
-
-.cart-qty-input:hover {
-  background: var(--surface-2);
-  border-color: var(--border);
-}
-
-.cart-qty-input:focus {
-  background: var(--surface);
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary-soft);
-  outline: none;
-}
-
+/* Editable cells: no explicit text box — just a white cell that fills the column
+   so digits are never clipped at smaller resolutions. Turns light blue on focus. */
+.cart-qty-input,
 .cart-discount-input {
-  width: 75px;
-  padding: 4px 6px;
-  background: transparent;
-  border: 1px solid transparent;
+  width: 100%;
+  min-width: 56px;
+  padding: 6px 8px;
+  background: var(--surface);
+  border: none;
   text-align: right;
   font-family: inherit;
   font-size: inherit;
   color: inherit;
   border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
+  transition: background 0.15s ease;
 }
 
+.cart-qty-input:hover,
 .cart-discount-input:hover {
   background: var(--surface-2);
-  border-color: var(--border);
 }
 
+.cart-qty-input:focus,
 .cart-discount-input:focus {
-  background: var(--surface);
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary-soft);
+  background: var(--primary-bg);
   outline: none;
 }
 
@@ -824,9 +802,25 @@ input[type=number] {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 18px;
-  position: sticky;
-  top: 74px;
   box-shadow: var(--shadow);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 32px;
+  align-items: flex-start;
+}
+
+.summary-totals {
+  flex: 1 1 320px;
+  min-width: 280px;
+}
+
+.summary-side {
+  flex: 1 1 280px;
+  min-width: 260px;
+}
+
+.summary-side .summary-actions {
+  margin-top: 0;
 }
 
 .summary-row {

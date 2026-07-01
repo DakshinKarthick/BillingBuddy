@@ -116,6 +116,7 @@ export default function InvoiceView() {
   }
 
   const gstSummary = buildGstSummary(invoice.items || [])
+  const isEstimate = !!invoice.estimated
 
   return (
     <div>
@@ -144,14 +145,21 @@ export default function InvoiceView() {
             <p className="hint-text">GSTIN: {settings?.gstNumber}</p>
           </div>
           <div style={{ textAlign: 'right' }}>
-            {!isSimplePrint && (
+            {isEstimate ? (
+              <>
+                <h3>ESTIMATED BILL</h3>
+                <p className="hint-text">#{invoice.invoiceNumber}</p>
+                <p className="hint-text">{formatDateTime(invoice.date)}</p>
+              </>
+            ) : !isSimplePrint ? (
               <>
                 <h3>TAX INVOICE</h3>
                 <p className="hint-text">#{invoice.invoiceNumber}</p>
                 <p className="hint-text">{formatDateTime(invoice.date)}</p>
               </>
+            ) : (
+              <h3>BILL</h3>
             )}
-            {isSimplePrint && <h3>BILL</h3>}
           </div>
         </div>
 

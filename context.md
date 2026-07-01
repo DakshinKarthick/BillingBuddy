@@ -15,16 +15,24 @@ GST-split totals) but redesigned with a modern web UI.
   different nav/feature set (e.g. only ADMIN manages users & store settings;
   CASHIER can bill and view their own invoices but not edit master data).
 - **Billing / New Bill (POS) screen** — live product search by name/SKU/barcode,
-  editable quantity & discount per line, automatic GST split into CGST + SGST,
-  round-off handling, keyboard shortcuts (`Ctrl+S` save, `Ctrl+N` clear),
-  low-stock warnings inline in the cart.
+  editable **GST-inclusive** rate & quantity per line, a read-only **Wholesale**
+  reference column beside Rate (biller edits Rate manually if applying it),
+  GST reverse-split into CGST + SGST, round-off handling, keyboard shortcuts
+  (`Ctrl+S` save, `Ctrl+N` clear), low-stock warnings inline in the cart.
+- **Estimated bills vs tax invoices** — an **Estimated** checkbox (default ON)
+  marks a bill as a non-tax "Estimated Bill": it gets its **own `EST-NNNNN`
+  sequence** (kept separate from official `INV-NNNNN` tax invoices so deletions
+  never leave gaps), prints an "ESTIMATED BILL" header, and is **deletable by
+  ADMIN/MANAGER** (`DELETE /api/v1/invoices/{id}`; deleting leaves stock
+  unchanged). Real tax invoices cannot be deleted.
 - **GST-compliant tax invoices** — every bill is saved with a sequential
-  invoice number (`PREFIX-NNNNN`), full GST breakup, and a printable invoice
-  view (`window.print()` with print-specific CSS).
+  number, full GST breakup, and a printable invoice view (`window.print()`
+  with print-specific CSS).
 - **Invoices list** — searchable by invoice # or customer, role-scoped
-  (cashiers only see their own bills).
-- **Product master** — CRUD with SKU/barcode/HSN code/GST rate/MRP/selling
-  rate/reorder level/current stock; low-stock rows are highlighted.
+  (cashiers only see their own bills); ADMIN/MANAGER can delete estimated bills.
+- **Product master** — CRUD with SKU/barcode/HSN code/GST rate/purchase rate/
+  **selling rate (GST-inclusive)**/**wholesale rate (GST-inclusive)**/MRP/reorder
+  level/current stock; low-stock rows are highlighted.
 - **Customer master** — CRUD; a protected default "Walk-in Customer" record
   cannot be deleted.
 - **GST / Sales reports** — date-range filter, GST-rate-wise breakup
@@ -48,6 +56,25 @@ products, customers, invoices (server-side GST math), reports, settings, and use
 under `src/main/java/com/dakshin/billingbuddy/`. **Caveat:** the *live* PostgreSQL
 database was populated by a data migration and is **broader than the JPA entities** —
 see "Live Data Layer & Migrations" below before trusting the entity model.
+
+### GST model — prices are GST-INCLUSIVE
+
+Selling/wholesale/MRP are stored and entered **GST-inclusive** (the price already
+contains the tax; MRP is inclusive by law). The line `rate` is the all-in price the
+customer pays; taxable value and GST are **reverse-calculated out of it**, never added
+on top:
+
+```
+taxable   = inclusive × 100 / (100 + gst%)      # e.g. 118 × 100/118 = 100
+gstAmount = inclusive − taxable                 # e.g. 118 − 100      = 18
+```
+
+This logic is duplicated and **must stay in lockstep** between the backend
+`GstCalculator.java` and the frontend `frontend/src/utils/gst.js` (the report
+summary in `InvoiceService.getGstSummary` uses the same reverse formula). Upgrading
+an existing pre-tax install is covered in **`MIGRATION.md`** (a one-time
+`DataSeeder` migration multiplies old selling rates by `(1 + gst%)`, guarded by the
+`store_settings.prices_migrated_to_inclusive` flag).
 
 ---
 
@@ -75,7 +102,7 @@ see "Live Data Layer & Migrations" below before trusting the entity model.
 ```text
 BillingBuddy/
 ├── .mvn/                        # Maven wrapper configuration
-├── src/                         # Backend Source Code (Java/Spring Boot) — see BACKEND_TODO.md, mostly skeleton today
+├── src/                         # Backend Source Code (Java/Spring Boot) — substantially implemented (controllers/services/entities/security)
 │   ├── main/
 │   │   ├── java/
 │   │   │   └── com/dakshin/billingbuddy/
@@ -96,7 +123,7 @@ BillingBuddy/
 │   │   ├── components/          # Layout, Modal, ProtectedRoute
 │   │   ├── context/              # AuthContext, ToastContext
 │   │   ├── pages/                # Dashboard, Billing, Invoices, InvoiceView, Products, Customers, Users, Reports, Settings, Login
-│   │   ├── services/             # Mock data layer today (localStorage); becomes the fetch-based API client per BACKEND_TODO.md
+│   │   ├── services/             # Fetch-based REST API client (apiFetch → /api/v1/*, JWT in localStorage)
 │   │   └── utils/                 # gst.js (GST math), format.js
 │   ├── src-tauri/              # Tauri 2 desktop shell (Rust) — see "Desktop App (Tauri)"
 │   ├── package.json
@@ -223,6 +250,10 @@ project lives in **`frontend/src-tauri/`** (bundle identifier
     `frontend/src-tauri/backend/billingbuddy.jar` (bundled via `bundle.resources`;
     git-ignored). Note: use `package` (not `clean package`) if the IDE's build daemon
     locks `target/`.
+  - **Both `backend/` and `runtime/` are `bundle.resources` globs** in `tauri.conf.json`.
+    They're git-ignored, so a fresh checkout has neither — and a missing `runtime/` makes
+    `tauri build` fail at the build script with *"glob pattern runtime/**/* path not found"*.
+    Generate both before building.
   - **CORS** enabled in `SecurityConfig` for the `tauri.localhost` origin; the frontend
     uses a configurable API base (`window.__API_BASE__`, set in `main.jsx` from
     `get_app_config` in prod) so the bundled webview reaches `:8080`.
@@ -236,9 +267,18 @@ project lives in **`frontend/src-tauri/`** (bundle identifier
   - **Startup UX:** Spring Boot takes ~8 seconds to initialize. The Login page now polls
     `GET /api/v1/auth/health` and shows a spinner while the backend starts up, then
     auto-submits credentials once ready.
-  - **Last mile (run locally; not yet done):** `jlink` a trimmed JRE into
-    `src-tauri/runtime/` so users don't need Java (launcher prefers it, else falls back to
-    `java` on PATH), then `npm run tauri build`. Postgres still installs/bundles separately.
+  - **Embedded JRE (done):** a trimmed Java 21 runtime (~60 MB) is `jlink`ed into
+    `src-tauri/runtime/` so end-user PCs need **no Java** (the launcher prefers
+    `runtime/bin/java.exe`, else falls back to `java` on PATH). Regenerate with
+    **`frontend/src-tauri/build-runtime.ps1`** (module set `java.se` + `jdk.unsupported,
+    jdk.crypto.ec, jdk.crypto.cryptoki, jdk.zipfs, jdk.localedata, jdk.charsets`).
+    ⚠️ Gotcha: `jlink` is **not** on PATH via the Oracle "javapath" (which only exposes
+    `java`/`javac`) — use the full JDK bin (`C:\Program Files\Java\jdk-21\bin\jlink.exe`)
+    or the script, which auto-detects the JDK.
+  - **`npm run tauri build` (verified):** produces both installers in
+    `target/release/bundle/` — `BillingBuddy_0.1.0_x64_en-US.msi` (~101 MB) and
+    `BillingBuddy_0.1.0_x64-setup.exe` (~96 MB). The size includes the bundled JRE + JAR.
+    Needs the **WiX Toolset v3** (MSI) installed. Postgres still installs separately.
 - **No Docker** — desktop apps ship as native installers (`.msi`/`.exe`).
 
 ### Printing
@@ -252,8 +292,10 @@ need a native path.
 ### Store settings (`store_settings`, in-DB, ADMIN)
 Beyond company/GST fields, three were added: **`invoice_footer`** (printed at the bottom of
 every bill), **`default_reorder_level`**, and **`auto_print`** (above). Edited on the
-Settings page. Separate from the **infra** config (DB connection) which lives in the
-Tauri-owned `app-config.json` — see "Live Data Layer".
+Settings page. The estimated-bills feature adds **`estimate_prefix`** + **`next_estimate_seq`**
+(the separate `EST-` counter) and **`prices_migrated_to_inclusive`** (one-time price-migration
+guard). Separate from the **infra** config (DB connection) which lives in the Tauri-owned
+`app-config.json` — see "Live Data Layer".
 
 ---
 

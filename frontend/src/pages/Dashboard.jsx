@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useToast } from '../context/ToastContext'
 import * as invoiceService from '../services/invoiceService'
 import * as productService from '../services/productService'
 import * as customerService from '../services/customerService'
@@ -8,6 +9,7 @@ import { formatCurrency, formatDateTime } from '../utils/format'
 
 export default function Dashboard() {
   const { user, hasRole } = useAuth()
+  const { showToast } = useToast()
 
   const [summary, setSummary] = useState({ count: 0, total: 0 })
   const [recentInvoices, setRecentInvoices] = useState([])
@@ -22,6 +24,17 @@ export default function Dashboard() {
     productService.getActive().then((products) => setTotalProducts(products.length)).catch(console.error)
     customerService.getAll().then((c) => setTotalCustomers(c.length)).catch(console.error)
   }, [])
+
+  const handleDelete = async (inv) => {
+    if (!window.confirm(`Delete estimated bill ${inv.invoiceNumber}? This cannot be undone.`)) return
+    try {
+      await invoiceService.remove(inv.id)
+      setRecentInvoices((prev) => prev.filter((i) => i.id !== inv.id))
+      showToast('Estimated bill deleted', 'success')
+    } catch (err) {
+      showToast(err.message, 'error')
+    }
+  }
 
   return (
     <div>
@@ -86,13 +99,21 @@ export default function Dashboard() {
               )}
               {recentInvoices.map((inv) => (
                 <tr key={inv.id}>
-                  <td>{inv.invoiceNumber}</td>
+                  <td>
+                    {inv.invoiceNumber}
+                    {inv.estimated && <span className="badge badge-muted" style={{ marginLeft: 6 }}>EST</span>}
+                  </td>
                   <td>{formatDateTime(inv.date)}</td>
                   <td className="text-right">{formatCurrency(inv.grandTotal)}</td>
-                  <td>
+                  <td style={{ display: 'flex', gap: 6 }}>
                     <Link to={`/invoices/${inv.id}`} className="btn btn-sm">
                       View
                     </Link>
+                    {inv.estimated && hasRole('ADMIN', 'MANAGER') && (
+                      <button className="btn btn-sm btn-danger" onClick={() => handleDelete(inv)}>
+                        Delete
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

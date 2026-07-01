@@ -38,3 +38,4 @@ Auto-poll every N seconds	Low	setInterval(() => fetchProducts(), 15000)
 SSE (Server-Sent Events)	Medium	Spring Boot sends push events when DB changes
 WebSocket	High	Full bidirectional real-time updates
 For a shop billing app, polling every 15–30 seconds is the pragmatic solution — products don't change that rapidly, and it
+mov

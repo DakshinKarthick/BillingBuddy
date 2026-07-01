@@ -41,6 +41,10 @@ public class Product {
     @Column(name = "selling_rate")
     private BigDecimal sellingRate;
 
+    /** Wholesale price (GST-inclusive). Shown as a reference on the billing screen. */
+    @Column(name = "wholesale_rate")
+    private BigDecimal wholesaleRate;
+
     private BigDecimal mrp;
 
     @Column(name = "reorder_level")

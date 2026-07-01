@@ -50,6 +50,14 @@ public class InvoiceController {
         return invoiceService.getById(id);
     }
 
+    // Delete an estimated bill. Restricted to ADMIN/MANAGER by SecurityConfig; the service
+    // further guarantees only estimated bills (never tax invoices) can be removed.
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        invoiceService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/today-summary")
     public TodaySummaryResponse todaySummary(
             @RequestParam(value = "userId", required = false) Long userId,

@@ -2,16 +2,20 @@ import { round2 } from './format'
 
 export const GST_RATES = [0, 5, 12, 18, 28]
 
-// Intra-state GST is split evenly into CGST + SGST.
+// GST-INCLUSIVE model: `rate` is the all-in price the customer pays per unit (GST baked in),
+// and `mrp` is the inclusive strike price. GST is reverse-calculated out of the inclusive
+// amount, not added on top. Intra-state GST is split evenly into CGST + SGST.
+// Keep in lockstep with GstCalculator.java on the backend.
 export function calcLineItem({ rate, qty, mrp = 0, gstRate = 0 }) {
-  const baseRate = mrp > rate ? mrp : rate
-  const gross = round2(baseRate * qty)
-  const taxable = round2(rate * qty)
-  const discountAmt = round2(gross - taxable)
-  const gstAmount = round2((taxable * gstRate) / 100)
+  const strike = mrp > rate ? mrp : rate
+  const gross = round2(strike * qty)            // inclusive list amount
+  const lineInclusive = round2(rate * qty)      // inclusive amount actually charged
+  const discountAmt = round2(gross - lineInclusive)
+  const taxable = round2((lineInclusive * 100) / (100 + gstRate))
+  const gstAmount = round2(lineInclusive - taxable)
   const cgst = round2(gstAmount / 2)
   const sgst = round2(gstAmount - cgst)
-  const total = round2(taxable + gstAmount)
+  const total = lineInclusive
   return { gross, discountAmt, taxable, gstAmount, cgst, sgst, total }
 }
 

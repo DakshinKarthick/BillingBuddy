@@ -44,21 +44,36 @@ public class GstCalculator {
     ) {}
 
     /**
-     * Calculate a single line item's GST breakdown.
-     * Mirrors: gross = rate * qty, discountAmt = min(discount, gross),
-     *          taxable = gross - discountAmt, gstAmount = taxable * gstRate / 100,
-     *          split evenly into cgst/sgst.
+     * Calculate a single line item's GST breakdown — GST-INCLUSIVE model.
+     *
+     * <p>{@code rate} is the all-in price the customer actually pays per unit (GST already
+     * baked in), and {@code mrp} is the inclusive strike/list price. The GST is reverse-
+     * calculated out of the inclusive amount rather than added on top:
+     * <pre>
+     *   lineInclusive = rate * qty            // what the customer pays for this line
+     *   gross         = max(mrp, rate) * qty  // inclusive list amount (before MRP markdown)
+     *   discountAmt   = gross - lineInclusive // the MRP → rate markdown
+     *   taxable       = lineInclusive * 100 / (100 + gst%)   // strip GST back out
+     *   gstAmount     = lineInclusive - taxable
+     *   total         = lineInclusive         // already inclusive, no GST added on top
+     * </pre>
      */
     public LineResult calcLineItem(BigDecimal rate, int qty, BigDecimal mrp, BigDecimal gstRate) {
-        BigDecimal baseRate = (mrp != null && mrp.compareTo(rate) > 0) ? mrp : rate;
-        BigDecimal gross = baseRate.multiply(BigDecimal.valueOf(qty)).setScale(SCALE, RM);
-        BigDecimal taxable = rate.multiply(BigDecimal.valueOf(qty)).setScale(SCALE, RM);
-        BigDecimal discountAmt = gross.subtract(taxable).setScale(SCALE, RM);
-        BigDecimal gstAmount = taxable.multiply(gstRate)
-                .divide(BigDecimal.valueOf(100), SCALE, RM);
+        BigDecimal gst = gstRate != null ? gstRate : BigDecimal.ZERO;
+        BigDecimal qtyBd = BigDecimal.valueOf(qty);
+
+        BigDecimal strike = (mrp != null && mrp.compareTo(rate) > 0) ? mrp : rate;
+        BigDecimal gross = strike.multiply(qtyBd).setScale(SCALE, RM);
+        BigDecimal lineInclusive = rate.multiply(qtyBd).setScale(SCALE, RM);
+        BigDecimal discountAmt = gross.subtract(lineInclusive).setScale(SCALE, RM);
+
+        BigDecimal divisor = BigDecimal.valueOf(100).add(gst);            // 100 + gst%
+        BigDecimal taxable = lineInclusive.multiply(BigDecimal.valueOf(100))
+                .divide(divisor, SCALE, RM);
+        BigDecimal gstAmount = lineInclusive.subtract(taxable).setScale(SCALE, RM);
         BigDecimal cgst = gstAmount.divide(BigDecimal.valueOf(2), SCALE, RM);
         BigDecimal sgst = gstAmount.subtract(cgst); // avoid losing a paisa to double-rounding
-        BigDecimal total = taxable.add(gstAmount).setScale(SCALE, RM);
+        BigDecimal total = lineInclusive;
 
         return new LineResult(gross, discountAmt, taxable, gstAmount, cgst, sgst, total);
     }

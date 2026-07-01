@@ -20,6 +20,7 @@ public record InvoiceResponse(
         BigDecimal gstTotal,
         BigDecimal roundOff,
         BigDecimal grandTotal,
+        boolean estimated,
         List<ItemResponse> items
 ) {
     public record ItemResponse(

@@ -71,8 +71,8 @@ Use this for additional billing counters that connect to the main Server PC.
 Follow these steps on a development machine to build the production `.msi` or `.exe` installer.
 
 ### Prerequisites for Building
-- **Java 21 JDK** installed.
-- **Node.js** (v18+) and **npm** installed.
+- **Java 21 JDK** — a *full* JDK (it provides `jlink`); a JRE alone cannot build the runtime.
+- **Node.js 20.19+ or 22.12+** and **npm** — required by Vite 8 (verified on Node 24 LTS). Older Node (e.g. 20.17) fails the frontend build.
 - **Rust** and **Cargo** installed (with Tauri dependencies).
 - **WiX Toolset (v3)** installed (needed by Tauri to bundle MSI installers on Windows).
 
@@ -93,14 +93,29 @@ Copy-Item target/BillingBuddy-*.jar frontend/src-tauri/backend/billingbuddy.jar 
 ```
 
 ### Step 3: Bundle a Trimmed Java Runtime (JRE)
-To ensure the end-user does not need Java installed on their PC, use `jlink` to create a lightweight JRE containing only the modules needed by the Spring Boot backend.
-```powershell
-# Delete the old runtime directory if it exists
-Remove-Item -Recurse -Force -ErrorAction SilentlyContinue frontend/src-tauri/runtime
+So the end-user needs **no Java installed**, `jlink` a lightweight JRE into
+`frontend/src-tauri/runtime/` (Tauri bundles it via `bundle.resources`). This folder is
+**git-ignored**, so you must regenerate it on each build machine — and if it's missing,
+`tauri build` fails at the build script with *"glob pattern runtime/\*\*/\* path not found"*.
 
-# Build the trimmed JRE
-jlink --add-modules java.base,java.desktop,java.instrument,java.naming,java.prefs,java.security.jgss,java.security.sasl,java.sql,java.xml,jdk.unsupported,java.management,java.transaction.xa --strip-debug --no-man-pages --no-header-files --compress=zip-9 --output frontend/src-tauri/runtime
+> ⚠️ `jlink` is **not** on PATH via the Oracle "javapath" (which only exposes `java`/`javac`).
+> Use the full JDK path (e.g. `C:\Program Files\Java\jdk-21\bin\jlink.exe`) or the helper
+> script below, which auto-detects the JDK.
+
+**Easiest — use the helper script** ([`build-runtime.ps1`](frontend/src-tauri/build-runtime.ps1)):
+```powershell
+cd frontend/src-tauri
+./build-runtime.ps1     # finds the JDK, rebuilds runtime/, prints size + java -version
+cd ../..
 ```
+
+**Or run jlink directly:**
+```powershell
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue frontend/src-tauri/runtime
+& "C:\Program Files\Java\jdk-21\bin\jlink.exe" --add-modules java.se,jdk.unsupported,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.zipfs,jdk.localedata,jdk.charsets --strip-debug --no-man-pages --no-header-files --compress=zip-6 --output frontend/src-tauri/runtime
+```
+(~60 MB. `java.se` aggregates all Java SE modules — robust for a Spring Boot classpath app;
+the `jdk.*` extras cover `sun.misc.Unsafe`, TLS elliptic curves, zip FS, locales & charsets.)
 
 ### Step 4: Build the Installer
 Run the Tauri build process to build the frontend assets, compile the Rust runner, and package them:
@@ -109,8 +124,9 @@ cd frontend
 npm install
 npm run tauri build
 ```
-Once complete, the installer will be generated in:
-`frontend/src-tauri/target/release/bundle/msi/BillingBuddy_0.1.0_x64_en-US.msi`
+Once complete, **two installers** are generated (each ~100 MB — they bundle the JRE + JAR):
+- `frontend/src-tauri/target/release/bundle/msi/BillingBuddy_0.1.0_x64_en-US.msi`
+- `frontend/src-tauri/target/release/bundle/nsis/BillingBuddy_0.1.0_x64-setup.exe`
 
 ---
 
@@ -177,6 +193,17 @@ Pick ONE:
    - **Invoice footer** (terms / thank-you text).
    - **Auto-print** — tick to print each saved bill automatically.
 3. Add your products in **Products** (or import them).
+
+> **Pricing is GST-inclusive.** Enter **Selling / Wholesale / MRP** as the final price the
+> customer pays (tax already included) — the app reverse-calculates CGST/SGST for the invoice.
+> Each product also has a **Wholesale Rate**, shown as a reference column on the billing screen.
+>
+> **Estimated Bill** is ticked **by default** on the billing screen: such bills use a separate
+> `EST-` number, print an "ESTIMATED BILL" header, and can be deleted by ADMIN/MANAGER (from the
+> Dashboard or Invoices list). Untick it to issue a formal `INV-` tax invoice (not deletable).
+>
+> **Upgrading an existing (pre-tax) install?** Back up the DB first and follow **[MIGRATION.md](MIGRATION.md)**
+> — selling rates are converted to GST-inclusive once, automatically, on first launch.
 
 ---
 

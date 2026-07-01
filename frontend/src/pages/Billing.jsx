@@ -43,6 +43,7 @@ export default function Billing() {
   const [shortcutsEnabled, setShortcutsEnabled] = useState(true)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
   const [printWithoutTax, setPrintWithoutTax] = useState(true)
+  const [estimated, setEstimated] = useState(true)
   const searchRef = useRef(null)
 
   useEffect(() => {
@@ -82,6 +83,7 @@ export default function Billing() {
           localName: product.localName,
           mrp: product.mrp,
           rate: product.sellingRate,
+          wholesaleRate: product.wholesaleRate,
           qty: 1,
           gstRate: product.gstRate,
           currentStock: product.currentStock,
@@ -123,7 +125,7 @@ export default function Billing() {
     }
     setSaving(true)
     try {
-      const invoice = await invoiceService.create({ customerId, items: cart, paymentMode, date: billDateToIso(billDate) })
+      const invoice = await invoiceService.create({ customerId, items: cart, paymentMode, date: billDateToIso(billDate), estimated })
       showToast(`Bill ${invoice.invoiceNumber} saved`, 'success')
       clearBill()
       // window.open('_blank') is blocked in the Tauri webview, so navigate in-app to
@@ -257,6 +259,7 @@ export default function Billing() {
                   <th>Product</th>
                   <th className="text-right">MRP</th>
                   <th className="text-right">Rate</th>
+                  <th className="text-right">Wholesale</th>
                   <th className="text-right">Qty</th>
                   <th className="text-right">Discount</th>
                   <th className="text-right">GST%</th>
@@ -267,7 +270,7 @@ export default function Billing() {
               <tbody>
                 {cart.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="text-center hint-text" style={{ padding: 28 }}>
+                    <td colSpan={10} className="text-center hint-text" style={{ padding: 28 }}>
                       Search and add products to start a new bill.
                     </td>
                   </tr>
@@ -293,6 +296,9 @@ export default function Billing() {
                           value={item.rate}
                           onChange={(e) => updateCartLine(item.productId, { rate: Math.max(0, Number(e.target.value)) })}
                         />
+                      </td>
+                      <td className="text-right hint-text" title="Wholesale price (incl. GST) — reference only; edit Rate to apply">
+                        {item.wholesaleRate ? formatCurrency(item.wholesaleRate) : '—'}
                       </td>
                       <td className="text-right">
                         <input
@@ -320,52 +326,60 @@ export default function Billing() {
         </div>
 
         <div className="summary-panel">
-          <div className="summary-row">
-            <span>Subtotal</span>
-            <span>{formatCurrency(totals.subTotal)}</span>
-          </div>
-          <div className="summary-row">
-            <span>Discount</span>
-            <span>- {formatCurrency(totals.discountTotal)}</span>
-          </div>
-          <div className="summary-row">
-            <span>Taxable Value</span>
-            <span>{formatCurrency(totals.taxableTotal)}</span>
-          </div>
-          <div className="summary-row">
-            <span>CGST</span>
-            <span>{formatCurrency(totals.cgstTotal)}</span>
-          </div>
-          <div className="summary-row">
-            <span>SGST</span>
-            <span>{formatCurrency(totals.sgstTotal)}</span>
-          </div>
-          <div className="summary-row">
-            <span>Round Off</span>
-            <span>{formatCurrency(totals.roundOff)}</span>
-          </div>
-          <div className="summary-row grand">
-            <span>Total</span>
-            <span>{formatCurrency(totals.grandTotal)}</span>
-          </div>
-
-          <div className="summary-actions">
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-              <input type="checkbox" checked={printWithoutTax} onChange={(e) => setPrintWithoutTax(e.target.checked)} />
-              Print Without Tax Details (Simple Bill)
-            </label>
-            <button className="btn btn-success" onClick={saveBill} disabled={saving} style={{ width: '100%', marginBottom: '8px' }}>
-              Save & Print Bill
-            </button>
-            <button className="btn" onClick={clearBill} style={{ width: '100%' }}>
-              New Bill
-            </button>
+          <div className="summary-totals">
+            <div className="summary-row">
+              <span>Subtotal</span>
+              <span>{formatCurrency(totals.subTotal)}</span>
+            </div>
+            <div className="summary-row">
+              <span>Discount</span>
+              <span>- {formatCurrency(totals.discountTotal)}</span>
+            </div>
+            <div className="summary-row">
+              <span>Taxable Value</span>
+              <span>{formatCurrency(totals.taxableTotal)}</span>
+            </div>
+            <div className="summary-row">
+              <span>CGST</span>
+              <span>{formatCurrency(totals.cgstTotal)}</span>
+            </div>
+            <div className="summary-row">
+              <span>SGST</span>
+              <span>{formatCurrency(totals.sgstTotal)}</span>
+            </div>
+            <div className="summary-row">
+              <span>Round Off</span>
+              <span>{formatCurrency(totals.roundOff)}</span>
+            </div>
+            <div className="summary-row grand">
+              <span>Total</span>
+              <span>{formatCurrency(totals.grandTotal)}</span>
+            </div>
           </div>
 
-          <div className="kbd-hint">
-            <kbd>Alt</kbd> or <kbd>F2</kbd> Focus search&nbsp;&nbsp;
-            <kbd>Ctrl</kbd>+<kbd>S</kbd> Save bill&nbsp;&nbsp;
-            <kbd>Ctrl</kbd>+<kbd>N</kbd> Clear bill
+          <div className="summary-side">
+            <div className="summary-actions">
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+                <input type="checkbox" checked={estimated} onChange={(e) => setEstimated(e.target.checked)} />
+                Estimated Bill (deletable, separate EST- numbering)
+              </label>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                <input type="checkbox" checked={printWithoutTax} onChange={(e) => setPrintWithoutTax(e.target.checked)} />
+                Print Without Tax Details (Simple Bill)
+              </label>
+              <button className="btn btn-success" onClick={saveBill} disabled={saving} style={{ width: '100%', marginBottom: '8px' }}>
+                Save & Print Bill
+              </button>
+              <button className="btn" onClick={clearBill} style={{ width: '100%' }}>
+                New Bill
+              </button>
+            </div>
+
+            <div className="kbd-hint">
+              <kbd>Alt</kbd> or <kbd>F2</kbd> Focus search&nbsp;&nbsp;
+              <kbd>Ctrl</kbd>+<kbd>S</kbd> Save bill&nbsp;&nbsp;
+              <kbd>Ctrl</kbd>+<kbd>N</kbd> Clear bill
+            </div>
           </div>
         </div>
       </div>

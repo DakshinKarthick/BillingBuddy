@@ -61,13 +61,26 @@ public class InvoiceService {
             throw new BadRequestException("Invalid payment mode: " + request.paymentMode());
         }
 
-        // Lock settings row and generate invoice number
-        // Pessimistic lock so concurrent cashiers can't grab the same invoice number.
+        // Estimated bills are the everyday default; a missing flag is treated as estimated.
+        boolean estimated = request.estimated() == null || request.estimated();
+
+        // Lock settings row and generate the bill number.
+        // Pessimistic lock so concurrent cashiers can't grab the same number.
+        // Estimated bills draw from their own EST- sequence, keeping the official tax-invoice
+        // numbers gap-free even when an estimate is later deleted.
         StoreSettings settings = settingsRepo.findByIdForUpdate(1L)
                 .orElseThrow(() -> new NotFoundException("Settings not configured"));
-        String invoiceNumber = settings.getInvoicePrefix() + "-"
-                + String.format("%05d", settings.getNextInvoiceSeq());
-        settings.setNextInvoiceSeq(settings.getNextInvoiceSeq() + 1);
+        String invoiceNumber;
+        if (estimated) {
+            String prefix = settings.getEstimatePrefix() != null ? settings.getEstimatePrefix() : "EST";
+            int seq = settings.getNextEstimateSeq() != null ? settings.getNextEstimateSeq() : 1;
+            invoiceNumber = prefix + "-" + String.format("%05d", seq);
+            settings.setNextEstimateSeq(seq + 1);
+        } else {
+            invoiceNumber = settings.getInvoicePrefix() + "-"
+                    + String.format("%05d", settings.getNextInvoiceSeq());
+            settings.setNextInvoiceSeq(settings.getNextInvoiceSeq() + 1);
+        }
         settingsRepo.save(settings);
 
         // Build line items and compute GST
@@ -78,10 +91,11 @@ public class InvoiceService {
             Product product = productRepo.findById(lineReq.productId())
                     .orElseThrow(() -> new NotFoundException("Product not found: " + lineReq.productId()));
 
+            // finalRate is the GST-inclusive price actually charged per unit.
             BigDecimal finalRate = lineReq.rate() != null ? lineReq.rate() : product.getSellingRate();
-            BigDecimal baseRate = (product.getMrp() != null && product.getMrp().compareTo(finalRate) > 0) ? product.getMrp() : finalRate;
+            if (finalRate == null) finalRate = BigDecimal.ZERO;
 
-            // Compute GST from server-side product data
+            // Compute GST from server-side product data (reverse-calculated out of the inclusive rate)
             GstCalculator.LineResult lineResult = gstCalculator.calcLineItem(
                     finalRate,
                     lineReq.qty(),
@@ -102,7 +116,7 @@ public class InvoiceService {
                     .localName(product.getLocalName())
                     .skuCode(product.getSkuCode())
                     .mrp(product.getMrp())
-                    .rate(baseRate)
+                    .rate(finalRate)
                     .qty(lineReq.qty())
                     .discount(lineResult.discountAmt())
                     .gstRate(product.getGstRate())
@@ -129,6 +143,7 @@ public class InvoiceService {
                 .gstTotal(totals.gstTotal())
                 .roundOff(totals.roundOff())
                 .grandTotal(totals.grandTotal())
+                .estimated(estimated)
                 .items(new ArrayList<>())
                 .build();
 
@@ -160,6 +175,20 @@ public class InvoiceService {
         Invoice invoice = invoiceRepo.findById(id)
                 .orElseThrow(() -> new NotFoundException("Invoice not found: " + id));
         return toResponse(invoice);
+    }
+
+    /**
+     * Delete a bill. Only estimated bills may be removed — real tax invoices are protected
+     * for GST audit integrity. Stock is intentionally left unchanged (per business decision).
+     */
+    @Transactional
+    public void delete(Long id) {
+        Invoice invoice = invoiceRepo.findById(id)
+                .orElseThrow(() -> new NotFoundException("Invoice not found: " + id));
+        if (!Boolean.TRUE.equals(invoice.getEstimated())) {
+            throw new BadRequestException("Only estimated bills can be deleted");
+        }
+        invoiceRepo.delete(invoice);
     }
 
     public TodaySummaryResponse getTodaySummary(String username, boolean filterByUser) {
@@ -198,14 +227,13 @@ public class InvoiceService {
             for (InvoiceItem item : inv.getItems()) {
                 BigDecimal rate = item.getRate();
                 int qty = item.getQty();
-                BigDecimal discount = item.getDiscount() != null ? item.getDiscount() : BigDecimal.ZERO;
-                BigDecimal gstRate = item.getGstRate();
+                BigDecimal gstRate = item.getGstRate() != null ? item.getGstRate() : BigDecimal.ZERO;
 
-                BigDecimal gross = rate.multiply(BigDecimal.valueOf(qty));
-                BigDecimal discountAmt = discount.min(gross);
-                BigDecimal taxable = gross.subtract(discountAmt);
-                BigDecimal gstAmount = taxable.multiply(gstRate)
-                        .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+                // item.rate is the GST-inclusive price charged; strip GST back out for the report.
+                BigDecimal inclusive = rate.multiply(BigDecimal.valueOf(qty));
+                BigDecimal taxable = inclusive.multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(100).add(gstRate), 2, RoundingMode.HALF_UP);
+                BigDecimal gstAmount = inclusive.subtract(taxable).setScale(2, RoundingMode.HALF_UP);
                 BigDecimal cgst = gstAmount.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
                 BigDecimal sgst = gstAmount.subtract(cgst);
 
@@ -267,6 +295,7 @@ public class InvoiceService {
                 inv.getGstTotal(),
                 inv.getRoundOff(),
                 inv.getGrandTotal(),
+                Boolean.TRUE.equals(inv.getEstimated()),
                 items
         );
     }

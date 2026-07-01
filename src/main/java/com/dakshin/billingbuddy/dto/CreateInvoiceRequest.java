@@ -13,6 +13,7 @@ public record CreateInvoiceRequest(
         @NotNull Long customerId,
         @NotNull String paymentMode,
         Instant date,
+        Boolean estimated,
         @NotEmpty @Valid List<LineItemRequest> items
 ) {
     public record LineItemRequest(

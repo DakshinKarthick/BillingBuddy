@@ -28,3 +28,8 @@ export async function getGstSummary(from, to) {
 export async function create(payload) {
   return await apiFetch('/invoices', { method: 'POST', body: payload })
 }
+
+// Delete an estimated bill. ADMIN/MANAGER only; the backend rejects deleting tax invoices.
+export async function remove(id) {
+  return await apiFetch(`/invoices/${id}`, { method: 'DELETE' })
+}
