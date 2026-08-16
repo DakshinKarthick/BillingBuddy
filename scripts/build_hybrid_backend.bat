@@ -1,44 +1,21 @@
 @echo off
-echo ===================================================
-echo   Building Hybrid Backend for Tauri (Web Server Mode)
-echo ===================================================
+setlocal
 
-echo.
-echo [1/4] Building Vite Frontend...
-cd /d "%~dp0\.."
-cd frontend
-call npm install
-call npm run build
-if %errorlevel% neq 0 (
-    echo [ERROR] Frontend build failed!
-    exit /b %errorlevel%
-)
-cd ..
+set "ROOT=%~dp0.."
+set "SOURCE=%ROOT%\target\BillingBuddy-0.0.1-SNAPSHOT.jar"
+set "DESTINATION=%ROOT%\frontend\src-tauri\backend\billingbuddy.jar"
 
-echo.
-echo [2/4] Injecting frontend into Java static resources...
-if exist "src\main\resources\static" rmdir /s /q "src\main\resources\static"
-mkdir "src\main\resources\static"
-xcopy "frontend\dist\*" "src\main\resources\static\" /E /I /Y
+:: Reuse the web-JAR build, then stage its output for the Tauri bundle.
+powershell.exe -NoProfile -File "%~dp0build-web-jar.ps1"
+if errorlevel 1 exit /b 1
 
-echo.
-echo [3/4] Packaging Spring Boot Backend...
-call mvnw clean package -DskipTests
-if %errorlevel% neq 0 (
-    echo [ERROR] Backend build failed!
-    exit /b %errorlevel%
+if not exist "%SOURCE%" (
+    echo Expected JAR not found: %SOURCE%
+    exit /b 1
 )
 
-echo.
-echo [4/4] Copying Hybrid JAR to Tauri bundle directory...
-if not exist "frontend\src-tauri\backend" mkdir "frontend\src-tauri\backend"
-copy /y "target\BillingBuddy-0.0.1-SNAPSHOT.jar" "frontend\src-tauri\backend\billingbuddy.jar"
+if not exist "%ROOT%\frontend\src-tauri\backend" mkdir "%ROOT%\frontend\src-tauri\backend"
+copy /y "%SOURCE%" "%DESTINATION%" >nul
+if errorlevel 1 exit /b 1
 
-echo.
-echo ===================================================
-echo   Build Complete!
-echo   The backend JAR now contains the web frontend.
-echo   You can now safely run 'npm run tauri build'
-echo   or 'build_for_ubuntu.bat'.
-echo ===================================================
-
+echo Tauri backend staged at %DESTINATION%

@@ -1,29 +1,38 @@
-# Nightly backup of the BillingBuddy PostgreSQL database.
-# Run by Task Scheduler at 20:00 (see register-backup-task.ps1).
+[CmdletBinding()]
+param(
+    [string]$Database = "billingbuddy",
+    [string]$DatabaseUser = "postgres",
+    [string]$DatabaseHost = "localhost",
+    [ValidateRange(1, 65535)][int]$Port = 5432,
+    [string]$BackupDirectory = "C:\BillingBuddyBackups",
+    [ValidateRange(1, 3650)][int]$KeepDays = 30
+)
+
 $ErrorActionPreference = "Stop"
+. "$PSScriptRoot\postgres-tools.ps1"
 
-# --- settings (edit if yours differ) ---
-$PgBin     = "C:\Program Files\PostgreSQL\17\bin"
-$DbName    = "billingbuddy"
-$DbUser    = "postgres"
-$env:PGPASSWORD = "admin"            # your Postgres password
-$BackupDir = "C:\BillingBuddyBackups"
-$KeepDays  = 30                       # delete backups older than this
-# ----------------------------------------
+$pgDump = Find-PostgresTool "pg_dump"
+New-Item -ItemType Directory -Force -Path $BackupDirectory | Out-Null
 
-New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
-$stamp = Get-Date -Format "yyyy-MM-dd_HHmm"
-$file  = Join-Path $BackupDir "billingbuddy_$stamp.sql"
+$stamp = Get-Date -Format "yyyy-MM-dd_HHmmss"
+$backupFile = Join-Path $BackupDirectory "billingbuddy_$stamp.sql"
 
-& "$PgBin\pg_dump.exe" -U $DbUser -h localhost -d $DbName -f $file
-if ($LASTEXITCODE -ne 0) { throw "pg_dump failed (exit $LASTEXITCODE)" }
-Write-Host "Backup written: $file ($([math]::Round((Get-Item $file).Length/1MB,2)) MB)"
+# --no-password prevents a scheduled task from waiting for keyboard input.
+& $pgDump `
+    "--host=$DatabaseHost" "--port=$Port" "--username=$DatabaseUser" `
+    "--dbname=$Database" "--file=$backupFile" --format=plain `
+    --clean --if-exists --no-owner --no-privileges --no-password
 
-# prune old backups
-Get-ChildItem $BackupDir -Filter "billingbuddy_*.sql" |
-  Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-$KeepDays) } |
-  ForEach-Object { Remove-Item $_.FullName -Force; Write-Host "Pruned old backup: $($_.Name)" }
+if ($LASTEXITCODE -ne 0) {
+    Remove-Item -LiteralPath $backupFile -Force -ErrorAction SilentlyContinue
+    throw "pg_dump failed with exit code $LASTEXITCODE. Configure pgpass.conf for unattended login."
+}
 
-# To RESTORE a backup later:
-#   1. createdb -U postgres billingbuddy   (if the DB was lost)
-#   2. psql -U postgres -d billingbuddy -f "C:\BillingBuddyBackups\billingbuddy_YYYY-MM-DD_HHMM.sql"
+Write-Host "Backup written: $backupFile"
+$cutoff = (Get-Date).AddDays(-$KeepDays)
+Get-ChildItem -LiteralPath $BackupDirectory -Filter "billingbuddy_*.sql" -File |
+    Where-Object LastWriteTime -lt $cutoff |
+    ForEach-Object {
+        Remove-Item -LiteralPath $_.FullName -Force
+        Write-Host "Removed expired backup: $($_.Name)"
+    }

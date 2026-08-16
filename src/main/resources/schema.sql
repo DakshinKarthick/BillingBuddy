@@ -1,3 +1,7 @@
+-- Legacy database-design reference; current PostgreSQL startup does not execute it.
+-- JPA entities with spring.jpa.hibernate.ddl-auto=update manage the active schema,
+-- which is broader than the tables represented here.
+
 -- 1. CORE BUSINESS IDENTITY (Replaces COMPANY_INFORMATION)
 CREATE TABLE company_profile (
                                  id BIGSERIAL PRIMARY KEY,
@@ -167,8 +171,7 @@ CREATE TABLE app_users (
                            is_active BOOLEAN DEFAULT TRUE
 );
 
--- 2026-06-21: product GST fields used by the billing UI; run manually
--- against existing databases since spring.jpa.hibernate.ddl-auto=none.
+-- Product GST fields added during the legacy data migration.
 ALTER TABLE products ADD COLUMN IF NOT EXISTS hsn_code VARCHAR(20);
 ALTER TABLE products ADD COLUMN IF NOT EXISTS gst_rate NUMERIC(5,2) DEFAULT 0.00;
 

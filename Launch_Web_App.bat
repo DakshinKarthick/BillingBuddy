@@ -1,25 +1,18 @@
 @echo off
-echo ========================================================
-echo BillingBuddy Web App Launcher
-echo ========================================================
-echo.
-echo Please ensure your Java Spring Boot backend is already running!
-echo.
-echo Starting the web server...
+setlocal
 
-cd frontend
+where npm.cmd >nul 2>&1
+if errorlevel 1 (
+    echo Node.js and npm are required to run the frontend.
+    exit /b 1
+)
 
-:: Start the Vite development server in the background
-start /B npm run dev
+if not exist "%~dp0frontend\package.json" (
+    echo Frontend project not found beside this launcher.
+    exit /b 1
+)
 
-:: Wait a few seconds for the server to start up
-echo Waiting for server to initialize...
-timeout /t 3 /nobreak > nul
-
-:: Open the default web browser to the web app
-echo Opening in your browser...
-start http://localhost:5173
-
-echo.
-echo The app is running! You can close this window when you are done.
-pause
+echo Start the Spring Boot backend separately on http://localhost:8080.
+cd /d "%~dp0frontend"
+call npm.cmd run dev -- --open
+exit /b %errorlevel%

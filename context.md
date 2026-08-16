@@ -204,9 +204,9 @@ ask the owner). Anyone touching the DB must know:
 - **Tax linkage (done):** every product's `tax_id` + `gst_rate` was set from the
   VANIGAM `Tax_Code` (sales tax). Distribution — 0%: 1138, 5%: 1754, 12%: 37,
   18%: 293, 28%: 4.
-- **Tooling** in `scripts/` (reads the `.mdb` via pyodbc + the "Microsoft Access
-  Driver"): `explore_mdb.py` (introspect), `build_tax_link_sql.py` (generate),
-  `link_tax.sql` (the applied migration). Gotcha: imported rows have explicit ids, so
+- **Migration record:** `scripts/link_tax.sql` is the applied Access-to-PostgreSQL
+  tax-link migration. The one-time Python discovery/generation helpers were removed
+  after the migration was verified. Gotcha: imported rows have explicit ids, so
   **reset id sequences before inserting**:
   `setval(pg_get_serial_sequence('<table>','id'), max(id))`.
 

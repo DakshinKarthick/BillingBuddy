@@ -1,15 +1,23 @@
-# Registers the nightly 20:00 backup with Windows Task Scheduler.
-# Run once, in PowerShell, from this folder.
-$script = Join-Path $PSScriptRoot "backup-billingbuddy.ps1"
+[CmdletBinding()]
+param(
+    [string]$TaskName = "BillingBuddy Nightly Backup",
+    [datetime]$At = [datetime]::Today.AddHours(20)
+)
 
-$action  = New-ScheduledTaskAction -Execute "powershell.exe" `
-           -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
-$trigger = New-ScheduledTaskTrigger -Daily -At 8:00PM
+$ErrorActionPreference = "Stop"
+$backupScript = Join-Path $PSScriptRoot "backup-billingbuddy.ps1"
+if (-not (Test-Path -LiteralPath $backupScript -PathType Leaf)) {
+    throw "Backup script not found: $backupScript"
+}
+
+$powerShellPath = (Get-Process -Id $PID).Path
+$actionArguments = "-NoProfile -NonInteractive -File `"$backupScript`""
+$action = New-ScheduledTaskAction -Execute $powerShellPath -Argument $actionArguments
+$trigger = New-ScheduledTaskTrigger -Daily -At $At
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -DontStopOnIdleEnd
 
-Register-ScheduledTask -TaskName "BillingBuddy Nightly Backup" `
-  -Action $action -Trigger $trigger -Settings $settings `
-  -Description "Backs up the billingbuddy PostgreSQL database every night at 8 PM." -Force
+Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
+    -Settings $settings -Description "Back up the BillingBuddy PostgreSQL database." `
+    -Force | Out-Null
 
-Write-Host "Done. The task 'BillingBuddy Nightly Backup' will run daily at 20:00."
-Write-Host "Test it now with:  Start-ScheduledTask -TaskName 'BillingBuddy Nightly Backup'"
+Write-Host "Registered '$TaskName' for $($At.ToString('HH:mm')) each day."
