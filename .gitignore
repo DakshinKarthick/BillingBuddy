@@ -46,9 +46,34 @@ dist
 dist-ssr
 *.local
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 frontend/ubuntu_builds/
+
+### Environment & Secrets ###
+.env
+.env.*
+!.env.example
+application-local.properties
+application-prod.properties
+application-*.yml
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+
+### Local Databases & AI Tooling ###
+*.db
+*.sqlite
+*.mdb
+billingbuddy_dump.sql
+billingbuddy_pgadmin_ready.sql
+*dump*.sql
+*pgadmin*.sql
+src/temp.sql
+.claude/

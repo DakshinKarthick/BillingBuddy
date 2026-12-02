@@ -18,6 +18,7 @@ import java.io.IOException;
 @Component
 public class JwtAuthFilter extends OncePerRequestFilter {
 
+    // JwtUtil verifies the token; the user service supplies current account details and authorities.
     private final JwtUtil jwtUtil;
     private final CustomUserDetailsService userDetailsService;
 
@@ -33,26 +34,37 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain
     ) throws ServletException, IOException {
 
+        // Authenticated API requests use: Authorization: Bearer <token>
         String header = request.getHeader("Authorization");
 
         if (header == null || !header.startsWith("Bearer ")) {
+            // Leave the request unauthenticated. Spring Security will still allow public endpoints.
             filterChain.doFilter(request, response);
             return;
         }
 
+        // "Bearer " is seven characters; everything after it is the compact JWT.
         String token = header.substring(7);
 
+        // Do not replace authentication if an earlier filter has already established it.
         if (jwtUtil.isValid(token) && SecurityContextHolder.getContext().getAuthentication() == null) {
             String username = jwtUtil.extractUsername(token);
+
+            // Reload the user so authorization uses the current database role and account state.
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
+            // The JWT has already proved identity, so no password credentials are needed here.
             UsernamePasswordAuthenticationToken authToken =
                     new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+
+            // Attach request information such as the remote address to the authentication object.
             authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
 
+            // Make the authenticated user available to the remaining Spring Security chain.
             SecurityContextHolder.getContext().setAuthentication(authToken);
         }
 
+        // Continue toward authorization checks and, when allowed, the requested controller.
         filterChain.doFilter(request, response);
     }
 }
